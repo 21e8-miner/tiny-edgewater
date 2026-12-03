@@ -2,7 +2,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseBuses, decodeXml, normalizeAircraftPayload, createServer } = require('../server');
+const {
+  parseBuses,
+  decodeXml,
+  normalizeAircraftPayload,
+  normalizeOpenSkyPayload,
+  createServer,
+} = require('../server');
 
 test('decodeXml decodes standard named and numeric entities', () => {
   assert.equal(decodeXml('GWB &amp; FT LEE &lt;EXP&gt; &#39;A&#39; &#x26;'), "GWB & FT LEE <EXP> 'A' &");
@@ -47,7 +53,7 @@ test('parseBuses extracts valid buses, decodes XML entities, and skips invalid c
   });
 });
 
-test('normalizeAircraftPayload supports both v3 (ac) and v2 (aircraft) shapes', () => {
+test('normalizeAircraftPayload supports v3 (ac), v2 (aircraft), and OpenSky state vectors', () => {
   const v3 = normalizeAircraftPayload('adsb.fi', { now: 123, ac: [{ hex: 'abc123' }] }, 1000);
   assert.equal(v3.source, 'adsb.fi');
   assert.equal(v3.ac.length, 1);
@@ -56,13 +62,26 @@ test('normalizeAircraftPayload supports both v3 (ac) and v2 (aircraft) shapes', 
   assert.equal(v2.source, 'adsb.fi (v2)');
   assert.equal(v2.ac[0].hex, 'def456');
 
+  const os = normalizeOpenSkyPayload({
+    time: 1000,
+    states: [['a02a69', 'UAL123 ', 'United States', 998, 999, -73.97, 40.82, 1000, false, 100, 180, 5, null, 1020, '1200']],
+  }, 1000000);
+  assert.equal(os.source, 'OpenSky Network');
+  assert.equal(os.ac.length, 1);
+  assert.equal(os.ac[0].hex, 'a02a69');
+  assert.equal(os.ac[0].flight, 'UAL123');
+  assert.equal(os.ac[0].alt_baro, 3281);
+  assert.equal(os.ac[0].gs, 194);
+  assert.equal(os.ac[0].seen_pos, 2);
+
   assert.throws(() => normalizeAircraftPayload('bad', {}), /returned no aircraft list/);
 });
 
-test('HTTP server serves health, mocked APIs, index HTML, CORS preflight, and 404/405', async () => {
+test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS, and 404/405', async () => {
   const srv = createServer({
-    aircraft: async () => ({ source: 'mock', fetchedAt: 1, feedNow: 1, radiusNm: 5, ac: [] }),
+    aircraft: async () => ({ source: 'mock', fetchedAt: 1, feedNow: 1, radiusNm: 5, ac: [{ hex: 'abc' }] }),
     buses: async () => ({ source: 'mock', fetchedAt: 1, feedTime: '', routes: ['158'], buses: [], errors: [] }),
+    extras: async () => ({ source: 'mock', fetchedAt: 1, elements: [] }),
   });
 
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
@@ -74,11 +93,32 @@ test('HTTP server serves health, mocked APIs, index HTML, CORS preflight, and 40
     assert.equal(health.headers.get('access-control-allow-origin'), '*');
     const hj = await health.json();
     assert.equal(hj.ok, true);
-    assert.equal(hj.service, 'tiny-edgewater-relay');
+    assert.equal(hj.stream, true);
 
     const ac = await fetch(base + '/api/aircraft');
     assert.equal(ac.status, 200);
-    assert.deepEqual((await ac.json()).ac, []);
+    assert.equal((await ac.json()).ac.length, 1);
+
+    const ex = await fetch(base + '/api/extras');
+    assert.equal(ex.status, 200);
+    assert.deepEqual((await ex.json()).elements, []);
+
+    // Verify SSE /api/stream emits hello and aircraft events
+    const ctl = new AbortController();
+    const sseRes = await fetch(base + '/api/stream', { signal: ctl.signal });
+    assert.equal(sseRes.status, 200);
+    assert.match(sseRes.headers.get('content-type'), /text\/event-stream/);
+    const reader = sseRes.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!buf.includes('event: aircraft')) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+    }
+    ctl.abort();
+    assert.match(buf, /event: hello/);
+    assert.match(buf, /event: aircraft/);
 
     const home = await fetch(base + '/');
     assert.equal(home.status, 200);

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tiny Edgewater — Live 3D Borough Model</title>
-<meta name="description" content="A small live 3D model of Edgewater, New Jersey. Real-time ADS-B aircraft, NJ Transit buses, National Weather Service conditions and alerts, NOAA Hudson River tide, and mapped emergency services. Nothing is simulated.">
+<meta name="description" content="A small live 3D model of Edgewater, New Jersey. Real-time ADS-B aircraft, NJ Transit buses, live weather radar, NWS conditions & alerts, NOAA Hudson River tide & water temperature, air quality, and regional seismic monitoring. Nothing is simulated.">
 <meta name="theme-color" content="#8fb0bd">
 <meta property="og:title" content="Tiny Edgewater">
-<meta property="og:description" content="A small live 3D model of Edgewater, New Jersey with real aircraft, buses, weather, Hudson River tide, and emergency services.">
+<meta property="og:description" content="A real-time 3D model of Edgewater, New Jersey with live aircraft, buses, weather radar, Hudson River tide & water temp, air quality, and emergency services.">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f8a'/%3E%3Cpath d='M5 21c4-2.5 7 2.5 11 0s7 2.5 11 0' fill='none' stroke='%23fbfaf6' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M9 15l5-7 5 7z' fill='%23fbfaf6'/%3E%3Ccircle cx='22.5' cy='10' r='2.5' fill='%23ff8a4c'/%3E%3C/svg%3E">
@@ -94,7 +94,7 @@
     border-radius: 4px;
   }
   @media (prefers-reduced-motion: reduce) {
-    html, body, details, summary, .card, #welcome, #toast {
+    html, body, details, summary, .card, #welcome, #toast, .live-dot {
       animation: none !important;
       transition: none !important;
     }
@@ -109,7 +109,7 @@
     position: absolute;
     inset-inline-start: 12px;
     inset-block-start: 12px;
-    inline-size: 328px;
+    inline-size: 332px;
     max-inline-size: calc(100% - 24px);
     max-block-size: calc(100% - 24px);
     display: flex;
@@ -122,9 +122,9 @@
     position: absolute;
     inset-inline-end: 12px;
     inset-block-start: 12px;
-    inline-size: 266px;
+    inline-size: 274px;
     max-inline-size: calc(100% - 24px);
-    max-block-size: calc(100% - 110px);
+    max-block-size: calc(100% - 108px);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -137,7 +137,7 @@
     inset-inline-start: 50%;
     inset-block-end: 14px;
     transform: translateX(-50%);
-    inline-size: 440px;
+    inline-size: 448px;
     max-inline-size: calc(100% - 24px);
     max-block-size: min(56dvh, 420px);
     overflow-y: auto;
@@ -155,21 +155,48 @@
     box-shadow: var(--shadow);
   }
 
-  #intro { padding: 14px 16px 12px; }
+  #intro { padding: 13px 15px 11px; }
   .intro-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-block-end: 5px;
+    gap: 6px;
+    margin-block-end: 6px;
   }
+  .title-wrap { display: flex; align-items: center; gap: 6px; min-inline-size: 0; }
   #intro h1 {
-    font: 700 22px/1.1 var(--display);
+    font: 700 18.5px/1.1 var(--display);
     margin: 0;
     letter-spacing: -0.015em;
+    white-space: nowrap;
   }
+  .live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 500 10.5px var(--mono);
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .live-badge.on { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 45%, transparent); }
+  .live-dot {
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .live-badge.on .live-dot { animation: pulse-live 2s ease-in-out infinite; }
+  @keyframes pulse-live {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+
   .intro-actions { display: flex; gap: 5px; align-items: center; }
-  #intro p { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+  #intro p { margin: 0 0 9px; color: var(--muted); font-size: 13px; }
 
   .icon-btn {
     border: 1px solid var(--line);
@@ -212,7 +239,7 @@
     text-align: start;
     background: none;
     border: 0;
-    padding: 6px 6px;
+    padding: 6px;
     min-block-size: 32px;
     border-radius: 6px;
     cursor: pointer;
@@ -224,7 +251,7 @@
   #menu details:not(:first-child) { border-block-start: 1px solid var(--line); }
   #menu summary {
     cursor: pointer;
-    padding: 10px 16px;
+    padding: 10px 15px;
     min-block-size: 40px;
     font-weight: 600;
     list-style: none;
@@ -256,7 +283,7 @@
     #menu details:not([open])::details-content { block-size: 0; }
   }
 
-  .sec { padding: 0 16px 14px; }
+  .sec { padding: 0 15px 14px; }
   .sec p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
   .sec-note { margin-block-start: 10px; }
 
@@ -349,6 +376,33 @@
     font-size: 13.5px;
   }
   .layer-opt input { inline-size: 16px; block-size: 16px; margin: 0; cursor: pointer; }
+  .radar-bar {
+    margin-block-start: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .log-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-block-size: 220px;
+    overflow: auto;
+    font-size: 12.5px;
+  }
+  .log-list li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    padding: 5px 0;
+  }
+  .log-list li:not(:first-child) { border-block-start: 1px solid var(--line); }
+  .log-t { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; padding-block-start: 1px; }
+  .log-msg { overflow-wrap: anywhere; }
 
   .feed {
     display: grid;
@@ -423,28 +477,46 @@
   :root[data-sky="night"] .btn.active { color: #10161c; }
   .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-block-start: 8px; }
 
-  .read { padding: 10px 12px; border-inline-start: 4px solid var(--line); }
+  .read { padding: 9px 12px; border-inline-start: 4px solid var(--line); }
+  .read-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-block-end: 3px; }
   .read h2 {
     font: 500 11px var(--mono);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 0 0 4px;
+    margin: 0;
   }
-  .read .big { font: 700 20px/1.15 var(--display); font-variant-numeric: tabular-nums; }
-  .read .sub { color: var(--muted); font-size: 12.5px; margin-block-start: 2px; }
+  .read .age { font: 400 10.5px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .read .big { font: 700 19px/1.15 var(--display); font-variant-numeric: tabular-nums; }
+  .read .sub { color: var(--muted); font-size: 12.5px; margin-block-start: 3px; }
   .read.crit { border-inline-start-color: var(--crit); }
   .read.warn { border-inline-start-color: var(--warn); }
   .read.ok { border-inline-start-color: var(--ok); }
+
+  .hourly-strip {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+    margin-block-start: 7px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--line);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .hourly-strip[hidden] { display: none; }
+  .hr-cell { display: flex; flex-direction: column; gap: 1px; }
+  .hr-t { font: 500 10px var(--mono); color: var(--muted); }
+  .hr-v { font: 600 12px var(--body); }
+  .hr-p { font: 400 10px var(--mono); color: var(--river); }
 
   #alerts .al { margin-block-start: 6px; }
   #alerts .al b { display: block; }
 
   .gauge {
-    block-size: 7px;
+    block-size: 6px;
     border-radius: 4px;
     background: color-mix(in oklab, var(--river) 18%, transparent);
-    margin: 7px 0 4px;
+    margin: 5px 0 4px;
     position: relative;
     overflow: hidden;
   }
@@ -458,7 +530,7 @@
   .tide-chart {
     display: block;
     inline-size: 100%;
-    block-size: 46px;
+    block-size: 44px;
     margin: 6px 0 2px;
   }
   .tide-chart[hidden] { display: none; }
@@ -561,7 +633,7 @@
   }
 
   @media (max-width: 780px) {
-    #left { inline-size: calc(100% - 24px); max-block-size: calc(100dvh - 165px); }
+    #left { inline-size: calc(100% - 24px); max-block-size: calc(100dvh - 172px); }
     #right {
       inset-block-start: auto;
       inset-block-end: 12px;
@@ -574,11 +646,11 @@
       scroll-snap-type: x proximity;
       padding-block-end: 2px;
     }
-    #right .read { min-inline-size: 175px; max-inline-size: 220px; flex-shrink: 0; scroll-snap-align: start; }
+    #right .read { min-inline-size: 190px; max-inline-size: 235px; flex-shrink: 0; scroll-snap-align: start; }
     #toggle { display: inline-flex; align-items: center; }
     body.min #menu, body.min #intro p, body.min #intro search { display: none; }
-    #detail { inset-block-end: 158px; }
-    .maplibregl-ctrl-bottom-right { bottom: 168px; }
+    #detail { inset-block-end: 164px; }
+    .maplibregl-ctrl-bottom-right { bottom: 174px; }
   }
 
   @media (forced-colors: active) {
@@ -626,14 +698,17 @@
 <aside id="left" aria-label="Borough guide and controls">
   <header id="intro" class="card">
     <div class="intro-head">
-      <h1>Tiny Edgewater</h1>
+      <div class="title-wrap">
+        <h1>Tiny Edgewater</h1>
+        <span id="streamBadge" class="live-badge" title="Live telemetry connection status"><span class="live-dot" aria-hidden="true"></span><span id="streamLabel">LIVE</span></span>
+      </div>
       <div class="intro-actions">
         <button id="shareBtn" class="icon-btn" type="button" title="Copy a shareable link to this exact map view">Share</button>
         <button id="resetBtn" class="icon-btn" type="button" title="Return to default Edgewater overview">Reset</button>
         <button id="toggle" class="icon-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
       </div>
     </div>
-    <p>A small live 3D model of Edgewater, New Jersey. Aircraft, buses, weather, the Hudson tide, and emergency alerts are real and current. Nothing here is simulated.</p>
+    <p>A live 3D model of Edgewater, New Jersey. Aircraft, buses, weather radar, Hudson River tide &amp; water temp, air quality, and alerts are real and current. Nothing is simulated.</p>
     <search>
       <label class="visually-hidden" for="search">Search places, flights, and buses</label>
       <input id="search" type="search" placeholder="Search places, flights, buses" autocomplete="off">
@@ -648,6 +723,16 @@
         <div class="nine"><a href="tel:911">911</a><span>Police, fire or ambulance emergency</span></div>
         <div id="facList"></div>
         <p class="sec-note">Emergency notices for residents go out through Smart911. <a href="https://www.smart911.com" target="_blank" rel="noopener">Sign up at smart911.com</a></p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Live activity log</summary>
+      <div class="sec">
+        <p>Real events observed while this page is open — aircraft entering range, weather, tide, air quality, and radar updates.</p>
+        <ul id="liveLog" class="log-list" role="list">
+          <li><span class="log-t">now</span><span class="log-msg">Listening for live sensors…</span></li>
+        </ul>
       </div>
     </details>
 
@@ -671,10 +756,16 @@
           <span class="ctrl-label">Visible layers</span>
           <div class="layer-list">
             <label class="layer-opt"><input type="checkbox" data-layer="buildings3d" checked> 3D buildings</label>
-            <label class="layer-opt"><input type="checkbox" data-layer="aircraft" checked> Aircraft &amp; flight trails</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="radar" checked> Live precipitation radar</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="aircraft" checked> Aircraft &amp; altitude trails</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="ring" checked> 5 nm ADS-B range ring</label>
             <label class="layer-opt"><input type="checkbox" data-layer="buses" checked> NJ Transit buses</label>
             <label class="layer-opt"><input type="checkbox" data-layer="facilities" checked> Emergency &amp; civic pins</label>
             <label class="layer-opt"><input type="checkbox" data-layer="extras" checked> Hydrants &amp; AEDs (zoom in)</label>
+          </div>
+          <div class="radar-bar">
+            <button id="radarPlay" class="icon-btn" type="button" aria-pressed="false">Animate 2h radar</button>
+            <span id="radarTime">Radar loading…</span>
           </div>
         </div>
       </div>
@@ -693,7 +784,7 @@
             <input id="relayInput" type="url" placeholder="http://localhost:8787" spellcheck="false">
             <button class="btn" type="submit">Connect</button>
           </div>
-          <p>Run <code>node server.js</code> locally or point to a deployed Cloudflare Worker relay. Weather, alerts, tide, and map tiles work without a relay.</p>
+          <p>Run <code>node server.js</code> locally (streams live every 3s via SSE) or point to a deployed Cloudflare Worker relay. Weather, radar, tide, water temp, AQI, seismic, and map tiles work with no relay.</p>
         </form>
       </div>
     </details>
@@ -738,14 +829,16 @@
       <div class="sec">
         <dl class="kv">
           <dt>Map</dt><dd>OpenStreetMap contributors, tiles by OpenFreeMap</dd>
-          <dt>Aircraft</dt><dd>adsb.fi, fallback adsb.lol</dd>
+          <dt>Aircraft</dt><dd>adsb.fi, adsb.lol, OpenSky Network</dd>
           <dt>Buses</dt><dd>NJ Transit MyBusNow</dd>
           <dt>Weather, alerts</dt><dd>National Weather Service</dd>
-          <dt>Tide</dt><dd>NOAA CO-OPS station 8518750, The Battery</dd>
+          <dt>Weather radar</dt><dd>RainViewer live precipitation mosaic</dd>
+          <dt>Tide &amp; water</dt><dd>NOAA CO-OPS station 8518750, The Battery</dd>
+          <dt>Air quality</dt><dd>Open-Meteo EPA US AQI &amp; PM2.5</dd>
+          <dt>Seismic</dt><dd>USGS Earthquake Hazards Program (150 km)</dd>
           <dt>Contacts</dt><dd>Borough of Edgewater website, verified Dec 2026</dd>
-          <dt>Sunlight</dt><dd>Computed from the real date and time</dd>
         </dl>
-        <p class="sec-note">Aircraft and buses are drawn only at positions the feeds reported. The page never extrapolates between reports, so they move in real steps. Ferries are not shown moving because there is no open live feed for NY Waterway boats.</p>
+        <p class="sec-note">Aircraft and buses are drawn only at positions the feeds reported. Nothing is simulated or extrapolated. Ferries are not shown moving because there is no open live feed for NY Waterway boats.</p>
         <p>Inspired by <a href="https://tinysfo.com" target="_blank" rel="noopener">Tiny SFO</a> by Eliot Hertenstein.</p>
       </div>
     </details>
@@ -753,27 +846,33 @@
 </aside>
 
 <aside id="right" aria-label="Live readings">
+  <section id="traffic" class="card read" aria-label="Live aircraft and buses">
+    <div class="read-head"><h2>In motion</h2><span id="motionAge" class="age"></span></div>
+    <div class="big">–</div>
+    <div class="sub">Checking for live stream…</div>
+  </section>
   <section id="alerts" class="card read" aria-label="Weather alerts">
-    <h2>Weather alerts</h2>
+    <div class="read-head"><h2>Weather alerts</h2></div>
     <div class="big">Checking…</div>
     <div class="sub"></div>
   </section>
   <section id="wx" class="card read" aria-label="Weather conditions">
-    <h2>Conditions</h2>
+    <div class="read-head"><h2>Conditions</h2><span id="wxPressure" class="age"></span></div>
     <div class="big">–</div>
     <div class="sub">Waiting for the National Weather Service</div>
+    <div id="hourlyStrip" class="hourly-strip" aria-label="Next 6 hours forecast" hidden></div>
   </section>
-  <section id="tide" class="card read" aria-label="Hudson River tide">
-    <h2>Hudson tide</h2>
+  <section id="tide" class="card read" aria-label="Hudson River tide and water">
+    <div class="read-head"><h2>Hudson River</h2><span id="waterTemp" class="age"></span></div>
     <div class="big">–</div>
-    <svg id="tideChart" class="tide-chart" viewBox="0 0 220 46" role="img" aria-label="Today's predicted Hudson River tide curve" hidden></svg>
+    <svg id="tideChart" class="tide-chart" viewBox="0 0 220 44" role="img" aria-label="Today's predicted Hudson River tide curve" hidden></svg>
     <div class="gauge" hidden><i></i></div>
     <div class="sub">Waiting for NOAA</div>
   </section>
-  <section id="traffic" class="card read" aria-label="Live aircraft and buses">
-    <h2>In motion</h2>
+  <section id="air" class="card read" aria-label="Air quality and seismic activity">
+    <div class="read-head"><h2>Air &amp; seismic</h2><span id="quakeTag" class="age"></span></div>
     <div class="big">–</div>
-    <div class="sub">Checking for relay</div>
+    <div class="sub">Waiting for air quality &amp; USGS</div>
   </section>
 </aside>
 
@@ -794,6 +893,7 @@
   <b id="tvClock"></b>
   <span id="tvWx"></span>
   <span id="tvTide"></span>
+  <span id="tvAqi"></span>
   <span id="tvMove"></span>
   <span id="tvAlert"></span>
   <button id="tvOff" class="btn" type="button">Exit TV mode</button>
@@ -806,6 +906,7 @@
 const CENTER = [-73.977, 40.8235];
 const DEFAULT_VIEW = { center: CENTER, zoom: 13.7, pitch: 56, bearing: -62 };
 const HALL = [-73.9928626, 40.8039812];
+const RADIUS_NM = 5;
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -817,6 +918,7 @@ const el = (tag, props = {}, ...kids) => {
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
 const clock = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+const clockSec = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'America/New_York' });
 const milesBetween = (a, b) => {
   const R = 3958.8, r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
@@ -837,7 +939,21 @@ function announce(msg) {
   requestAnimationFrame(() => { live.textContent = msg; });
 }
 
-/* ---------- Emergency services and landmarks (real, sourced; no pin without a mapped location) ---------- */
+/* ---------- Live activity log (real events only) ---------- */
+const liveEvents = [];
+function logEvent(msg) {
+  const now = Date.now();
+  if (liveEvents[0] && liveEvents[0].msg === msg && now - liveEvents[0].at < 30000) return;
+  liveEvents.unshift({ at: now, msg });
+  if (liveEvents.length > 40) liveEvents.pop();
+  const ul = $('liveLog');
+  ul.textContent = '';
+  for (const ev of liveEvents) {
+    ul.append(el('li', {}, el('span', { className: 'log-t', textContent: clockSec(ev.at) }), el('span', { className: 'log-msg', textContent: ev.msg })));
+  }
+}
+
+/* ---------- Emergency services and landmarks ---------- */
 const FAC = [
   { id: 'pd', kind: 'police', tag: 'PD', name: 'Edgewater Police Department', addr: '55 River Road, 1st Floor, Edgewater',
     phones: [['Non-emergency', '201-943-2200']], ll: [-73.9926772, 40.8039247],
@@ -882,10 +998,21 @@ const VIEWPOINTS = [
   { id: 'ferry', label: 'Ferry & waterfront', center: [-73.9697, 40.8279], zoom: 15.6, pitch: 58, bearing: -52 },
   { id: 'hall', label: 'Borough Hall / PD', center: HALL, zoom: 16.0, pitch: 54, bearing: -66 },
   { id: 'fire', label: 'North / Firehouse', center: [-73.9692, 40.8423], zoom: 15.6, pitch: 55, bearing: -45 },
-  { id: 'hudson', label: 'Hudson corridor', center: [-73.972, 40.822], zoom: 12.6, pitch: 44, bearing: -25 },
+  { id: 'corridor', label: '5 nm airspace', center: CENTER, zoom: 11.9, pitch: 38, bearing: -28 },
 ];
 
-/* ---------- Sun position (real solar elevation & azimuth for Edgewater) ---------- */
+function circleGeoJSON(center, radiusNm, steps = 72) {
+  const coords = [];
+  const dLat = radiusNm / 60;
+  const dLon = dLat / Math.cos((center[1] * Math.PI) / 180);
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    coords.push([center[0] + Math.cos(a) * dLon, center[1] + Math.sin(a) * dLat]);
+  }
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] };
+}
+
+/* ---------- Sun position ---------- */
 function sunPos(date, lat, lng) {
   const rad = Math.PI / 180, d = date / 864e5 - 0.5 + 2440588 - 2451545;
   const M = rad * (357.5291 + 0.98560028 * d);
@@ -900,22 +1027,22 @@ function sunPos(date, lat, lng) {
 }
 const skyFor = (alt) => (alt > 6 ? 'day' : alt > -6 ? 'dusk' : 'night');
 
-/* ---------- Map style: OpenMapTiles schema served by OpenFreeMap ---------- */
+/* ---------- Map style ---------- */
 const PAL = {
   day: {
     land: '#e8e4d8', green: '#c7d5b1', water: '#8fb0bd', road: '#ffffff', casing: '#cdc6b4', path: '#b9b19c',
     bldgLow: '#f6f3ec', bldgMid: '#ebe5d8', bldgTall: '#dfd6c5',
-    pier: '#d8d2c2', text: '#343e45', halo: '#fffdf7', wtext: '#28586e', ferry: '#366f8a', bound: '#c9541b',
+    pier: '#d8d2c2', text: '#343e45', halo: '#fffdf7', wtext: '#28586e', ferry: '#366f8a', bound: '#c9541b', ring: '#235c75',
   },
   dusk: {
     land: '#cfc2b8', green: '#a6b097', water: '#6b899f', road: '#f1e7dc', casing: '#a3968c', path: '#93877c',
     bldgLow: '#e6d3c2', bldgMid: '#dabfa9', bldgTall: '#cca78e',
-    pier: '#b9aca0', text: '#2a3036', halo: '#efe3d8', wtext: '#e9eef2', ferry: '#dbe6ee', bound: '#b0481a',
+    pier: '#b9aca0', text: '#2a3036', halo: '#efe3d8', wtext: '#e9eef2', ferry: '#dbe6ee', bound: '#b0481a', ring: '#265973',
   },
   night: {
     land: '#1c2128', green: '#1d2a26', water: '#0e1822', road: '#3b434e', casing: '#12171d', path: '#2e3640',
     bldgLow: '#2b333e', bldgMid: '#34404f', bldgTall: '#425266',
-    pier: '#262d36', text: '#c2ccd6', halo: '#0d1117', wtext: '#6f9bb3', ferry: '#4f7f99', bound: '#ff8a4c',
+    pier: '#262d36', text: '#c2ccd6', halo: '#0d1117', wtext: '#6f9bb3', ferry: '#4f7f99', bound: '#ff8a4c', ring: '#7fc0dc',
   },
 };
 
@@ -981,27 +1108,34 @@ function buildStyle(s) {
 /* ---------- Feed bookkeeping & relay discovery ---------- */
 const FEEDS = {
   map:      { name: 'Map tiles', d: 'OpenStreetMap via OpenFreeMap' },
-  aircraft: { name: 'Aircraft', d: 'ADS-B within 5 nautical miles, every 5 seconds', relay: true },
-  buses:    { name: 'NJ Transit buses', d: 'MyBusNow vehicle positions, every 15 seconds', relay: true },
-  wx:       { name: 'Conditions', d: 'Nearest National Weather Service station' },
+  aircraft: { name: 'Aircraft (ADS-B)', d: 'Within 5 nm — streamed every 3s via relay', relay: true },
+  buses:    { name: 'NJ Transit buses', d: 'MyBusNow local routes via relay', relay: true },
+  radar:    { name: 'Weather radar', d: 'RainViewer live precipitation mosaic' },
+  wx:       { name: 'Conditions & forecast', d: 'Nearest National Weather Service station + 6h forecast' },
   alerts:   { name: 'Weather alerts', d: 'Active NWS alerts for Edgewater' },
-  tide:     { name: 'Hudson tide', d: 'NOAA gauge at The Battery, about 9 miles downriver' },
-  extras:   { name: 'Mapped safety equipment', d: 'Hydrants, defibrillators and similar from OpenStreetMap' },
+  tide:     { name: 'Hudson tide & water', d: 'NOAA gauge at The Battery (tide, water temp, pressure)' },
+  aqi:      { name: 'Air quality', d: 'Open-Meteo EPA US AQI, PM2.5, ozone' },
+  quakes:   { name: 'Regional seismic', d: 'USGS earthquakes within 150 km (past 7 days)' },
+  extras:   { name: 'Mapped safety equipment', d: 'Hydrants & AEDs from OpenStreetMap' },
 };
-for (const k in FEEDS) Object.assign(FEEDS[k], { state: 'wait', label: 'waiting', at: null, extra: '' });
+for (const k in FEEDS) Object.assign(FEEDS[k], { state: 'wait', label: 'waiting', at: null, extra: '', link: null });
 
 const STATE_GLYPH = { live: '● ', wait: '○ ', err: '▲ ', off: '◇ ' };
-function feed(key, state, label, extra) {
-  Object.assign(FEEDS[key], { state, label, extra: extra || '', at: state === 'live' ? Date.now() : FEEDS[key].at });
+function feed(key, state, label, extra, link = null) {
+  Object.assign(FEEDS[key], { state, label, extra: extra || '', link, at: state === 'live' ? Date.now() : FEEDS[key].at });
   const box = $('feeds');
   box.textContent = '';
   for (const k in FEEDS) {
     const f = FEEDS[k];
+    const desc = el('div', { className: 'd', textContent: f.d + (f.at ? '. Last update ' + clock(f.at) : '') + (f.extra ? '. ' + f.extra : '') });
+    if (f.link) {
+      desc.append(' ', el('a', { href: f.link[1], target: '_blank', rel: 'noopener', textContent: f.link[0] }));
+    }
     box.append(
       el('div', { className: 'feed' },
         el('b', { textContent: f.name }),
         el('span', { className: 'pill ' + f.state, textContent: (STATE_GLYPH[f.state] || '') + f.label }),
-        el('div', { className: 'd', textContent: f.d + (f.at ? '. Last update ' + clock(f.at) : '') + (f.extra ? '. ' + f.extra : '') })
+        desc
       )
     );
   }
@@ -1013,13 +1147,16 @@ async function getJSON(url, opts = {}, ms = 15000) {
   try {
     const r = await fetch(url, { ...opts, signal: ctl.signal });
     if (!r.ok) {
-      let m = 'HTTP ' + r.status;
-      try { m = (await r.json()).error || m; } catch (e) {}
-      throw new Error(m);
+      let m = 'HTTP ' + r.status, code = '';
+      try { const j = await r.json(); m = j.error || m; code = j.code || ''; } catch (e) {}
+      const err = new Error(m);
+      err.code = code;
+      throw err;
     }
     return await r.json();
   } catch (e) {
-    throw new Error(e.name === 'AbortError' ? 'timed out' : e.message);
+    if (e.name === 'AbortError') throw new Error('timed out');
+    throw e;
   } finally {
     clearTimeout(t);
   }
@@ -1050,6 +1187,24 @@ if (!customRelay) {
 $('relayInput').value = customRelay;
 
 let relayBase = null;
+let relayHasStream = false;
+let sse = null;
+let lastAircraftAt = 0;
+
+function updateStreamBadge() {
+  const badge = $('streamBadge'), lbl = $('streamLabel');
+  if (sse && sse.readyState === 1) {
+    badge.className = 'live-badge on';
+    lbl.textContent = 'STREAM';
+  } else if (relayBase !== null) {
+    badge.className = 'live-badge on';
+    lbl.textContent = 'LIVE';
+  } else {
+    badge.className = 'live-badge';
+    lbl.textContent = 'SENSORS';
+  }
+}
+
 async function findRelay() {
   const bases = [];
   if (customRelay) bases.push(customRelay);
@@ -1060,12 +1215,67 @@ async function findRelay() {
       const j = await getJSON(b + '/api/health', {}, 3000);
       if (j && j.ok) {
         relayBase = b;
+        relayHasStream = Boolean(j.stream);
+        updateStreamBadge();
         return true;
       }
     } catch (e) {}
   }
   relayBase = null;
+  relayHasStream = false;
+  closeStream();
+  updateStreamBadge();
   return false;
+}
+
+function closeStream() {
+  if (sse) {
+    try { sse.close(); } catch (e) {}
+    sse = null;
+  }
+  updateStreamBadge();
+}
+
+function connectStream() {
+  closeStream();
+  if (relayBase === null || !relayHasStream || typeof EventSource !== 'function') return false;
+  try {
+    sse = new EventSource(relayBase + '/api/stream');
+    sse.addEventListener('open', () => {
+      updateStreamBadge();
+      logEvent('Live SSE stream connected to relay (3s aircraft updates)');
+    });
+    sse.addEventListener('aircraft', (e) => {
+      try { applyAircraftPayload(JSON.parse(e.data)); } catch (err) {}
+    });
+    sse.addEventListener('aircraft_error', (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        feed('aircraft', 'err', 'error', d.error || 'upstream error');
+      } catch (err) {}
+    });
+    sse.addEventListener('buses', (e) => {
+      try { applyBusPayload(JSON.parse(e.data)); } catch (err) {}
+    });
+    sse.addEventListener('bus_error', (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        handleBusError(d.error || 'unavailable', d.code || '');
+      } catch (err) {}
+    });
+    sse.addEventListener('error', () => {
+      if (sse && sse.readyState === 2) {
+        closeStream();
+        relayBase = null;
+        motion();
+      }
+      updateStreamBadge();
+    });
+    return true;
+  } catch (e) {
+    closeStream();
+    return false;
+  }
 }
 
 /* ---------- Map, icons, layers & sky ---------- */
@@ -1171,12 +1381,12 @@ function initMap() {
     zoom: cam.zoom,
     pitch: cam.pitch,
     bearing: cam.bearing,
-    minZoom: 11.5,
+    minZoom: 11.2,
     maxZoom: 18.5,
-    maxBounds: [[-74.12, 40.72], [-73.84, 40.93]],
+    maxBounds: [[-74.16, 40.68], [-73.80, 40.96]],
     attributionControl: false,
   });
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' }), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap · RainViewer' }), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
   map.on('dragstart', () => {
@@ -1188,13 +1398,13 @@ function initMap() {
   map.on('error', (e) => {
     const m = (e.error && e.error.message) || 'unknown error';
     if (!map.loaded()) feed('map', 'err', 'error', m);
-    console.warn('map error:', m);
   });
 
   map.on('load', () => {
     feed('map', 'live', 'live');
     $('welcome').classList.add('gone');
     map.addImage('plane', planeIcon('#1f2a30'), { pixelRatio: 2 });
+    map.addImage('plane-low', planeIcon('#c9541b'), { pixelRatio: 2 });
     map.addImage('plane-night', planeIcon('#e6ebee'), { pixelRatio: 2 });
     map.addImage('plane-em', planeIcon('#d7261e'), { pixelRatio: 2 });
     map.addImage('heli', heliIcon('#6a2d91'), { pixelRatio: 2 });
@@ -1202,7 +1412,16 @@ function initMap() {
     map.addImage('heli-em', heliIcon('#d7261e'), { pixelRatio: 2 });
 
     const empty = { type: 'FeatureCollection', features: [] };
-    for (const id of ['extras', 'trails', 'buses', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+    map.addSource('ring', { type: 'geojson', data: circleGeoJSON(CENTER, RADIUS_NM) });
+    for (const id of ['extras', 'quakes', 'trails', 'buses', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+
+    map.addLayer({
+      id: 'ring',
+      type: 'line',
+      source: 'ring',
+      paint: { 'line-color': PAL[sky].ring, 'line-width': 1.3, 'line-opacity': 0.35, 'line-dasharray': [4, 4] },
+    });
+    THEMED.push(['ring', 'line-color', 'ring']);
 
     map.addLayer({
       id: 'extras',
@@ -1217,10 +1436,22 @@ function initMap() {
       },
     });
     map.addLayer({
+      id: 'quakes',
+      type: 'circle',
+      source: 'quakes',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['get', 'mag'], 1, 6, 4, 16],
+        'circle-color': '#c9541b',
+        'circle-opacity': 0.45,
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#b3261e',
+      },
+    });
+    map.addLayer({
       id: 'trails',
       type: 'line',
       source: 'trails',
-      paint: { 'line-color': ['get', 'color'], 'line-width': 1.7, 'line-opacity': 0.58, 'line-dasharray': [1, 2] },
+      paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.65, 'line-dasharray': [1, 2] },
     });
     map.addLayer({
       id: 'buses',
@@ -1271,6 +1502,21 @@ function initMap() {
 
     map.on('click', 'aircraft', (e) => selectAircraft(e.features[0].properties.hex));
     map.on('click', 'buses', (e) => selectBus(e.features[0].properties.id));
+    map.on('click', 'quakes', (e) => {
+      const p = e.features[0].properties;
+      show({
+        kind: 'quake',
+        title: `M${fmt(p.mag, 1)} Earthquake`,
+        sub: p.place,
+        rows: [
+          ['Time', new Date(Number(p.time)).toLocaleString('en-US', { timeZone: 'America/New_York' })],
+          ['Depth', fmt(p.depth, 1) + ' km'],
+          ['Distance from Edgewater', fmt(p.distMi, 1) + ' mi'],
+        ],
+        links: p.url ? [['USGS event page', p.url]] : [],
+        src: 'USGS Earthquake Hazards Program',
+      });
+    });
     map.on('click', 'extras', (e) => {
       const p = e.features[0].properties;
       show({
@@ -1281,7 +1527,7 @@ function initMap() {
         src: 'OpenStreetMap node ' + p.osm,
       });
     });
-    for (const l of ['aircraft', 'buses', 'extras']) {
+    for (const l of ['aircraft', 'buses', 'extras', 'quakes']) {
       map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     }
@@ -1334,6 +1580,72 @@ function applySky(force) {
   }
   redrawAircraftLayer();
 }
+
+/* ---------- Live RainViewer Precipitation Radar ---------- */
+let radarHost = 'https://tilecache.rainviewer.com';
+let radarFrames = [];
+let radarIdx = -1;
+let radarPlayTimer = null;
+let radarVisible = true;
+
+function applyRadarFrame(idx) {
+  if (!map || !radarFrames.length) return;
+  radarIdx = ((idx % radarFrames.length) + radarFrames.length) % radarFrames.length;
+  const frame = radarFrames[radarIdx];
+  const tileUrl = `${radarHost}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
+  const src = map.getSource('radar');
+  if (src && typeof src.setTiles === 'function') {
+    src.setTiles([tileUrl]);
+  } else {
+    if (map.getLayer('radar')) map.removeLayer('radar');
+    if (map.getSource('radar')) map.removeSource('radar');
+    map.addSource('radar', { type: 'raster', tiles: [tileUrl], tileSize: 256, maxzoom: 7 });
+    map.addLayer(
+      { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: radarVisible ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.48, 'raster-fade-duration': 0 } },
+      'buildings'
+    );
+  }
+  if (map.getLayer('radar')) map.setLayoutProperty('radar', 'visibility', radarVisible ? 'visible' : 'none');
+  const label = clock(frame.time * 1000) + (radarIdx === radarFrames.length - 1 ? ' (latest)' : '');
+  $('radarTime').textContent = label;
+}
+
+async function pollRadar() {
+  try {
+    const j = await getJSON('https://api.rainviewer.com/public/weather-maps.json', {}, 10000);
+    if (!j.radar || !Array.isArray(j.radar.past) || !j.radar.past.length) throw new Error('no radar frames');
+    radarHost = j.host || radarHost;
+    radarFrames = j.radar.past;
+    if (!radarPlayTimer) applyRadarFrame(radarFrames.length - 1);
+    const latest = radarFrames[radarFrames.length - 1];
+    feed('radar', 'live', 'live', 'Frame ' + clock(latest.time * 1000) + ' (' + radarFrames.length + ' frames in 2h loop)');
+  } catch (e) {
+    $('radarTime').textContent = 'Radar unavailable';
+    feed('radar', 'err', 'error', e.message);
+  }
+}
+
+$('radarPlay').addEventListener('click', () => {
+  const btn = $('radarPlay');
+  if (radarPlayTimer) {
+    clearInterval(radarPlayTimer);
+    radarPlayTimer = null;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.textContent = 'Animate 2h radar';
+    if (radarFrames.length) applyRadarFrame(radarFrames.length - 1);
+  } else {
+    if (!radarFrames.length) { showToast('Radar frames not loaded yet'); return; }
+    radarVisible = true;
+    const cb = document.querySelector('input[data-layer="radar"]');
+    if (cb) cb.checked = true;
+    btn.setAttribute('aria-pressed', 'true');
+    btn.textContent = 'Stop radar loop';
+    applyRadarFrame(0);
+    radarPlayTimer = setInterval(() => {
+      if (!document.hidden) applyRadarFrame(radarIdx + 1);
+    }, 850);
+  }
+});
 
 /* ---------- Detail card ---------- */
 function updateFollowButton() {
@@ -1427,12 +1739,21 @@ function selectFacility(f, move = true) {
   if (move) go(f.ll);
 }
 
-/* ---------- Aircraft (relay -> adsb.fi / adsb.lol) ---------- */
-const planes = new Map(); // hex -> { a, fixes: [[lon,lat]...], at }
+/* ---------- Aircraft (SSE stream or polling -> relay -> adsb.fi / adsb.lol / OpenSky) ---------- */
+const planes = new Map();
+let firstAircraftBatch = true;
 const isHeli = (a) => a.category === 'A7';
 const isEmerg = (a) => (a.emergency && a.emergency !== 'none') || ['7500', '7600', '7700'].includes(a.squawk);
 const altText = (a) => (a.alt_baro === 'ground' ? 'on the ground' : a.alt_baro != null ? fmt(a.alt_baro) + ' ft' : 'altitude not reported');
 const trendArrow = (rate) => (rate == null ? '' : rate >= 250 ? ' ▲' : rate <= -250 ? ' ▼' : '');
+
+function trailColor(a, em, h) {
+  if (em) return '#d7261e';
+  if (h) return sky === 'night' ? '#c58af9' : '#6a2d91';
+  if (typeof a.alt_baro === 'number' && a.alt_baro < 3000) return sky === 'night' ? '#ff9b54' : '#c9541b';
+  if (typeof a.alt_baro === 'number' && a.alt_baro < 10000) return sky === 'night' ? '#7fc0dc' : '#235c75';
+  return sky === 'night' ? '#9aa7b0' : '#495a66';
+}
 
 function redrawAircraftLayer() {
   if (!map || !map.getSource('aircraft')) return;
@@ -1440,7 +1761,8 @@ function redrawAircraftLayer() {
   const nightSuffix = sky === 'night' ? '-night' : '';
   for (const [hex, p] of planes) {
     const a = p.a, em = isEmerg(a), h = isHeli(a);
-    const iconName = em ? (h ? 'heli-em' : 'plane-em') : (h ? 'heli' : 'plane') + nightSuffix;
+    const low = !h && !em && typeof a.alt_baro === 'number' && a.alt_baro < 3000;
+    const iconName = em ? (h ? 'heli-em' : 'plane-em') : h ? ('heli' + nightSuffix) : low ? 'plane-low' : ('plane' + nightSuffix);
     const altLine = a.alt_baro === 'ground' || a.alt_baro == null ? '' : '\n' + fmt(a.alt_baro) + ' ft' + trendArrow(a.baro_rate);
     pts.push({
       type: 'Feature',
@@ -1457,7 +1779,7 @@ function redrawAircraftLayer() {
       lines.push({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: p.fixes },
-        properties: { color: em ? '#d7261e' : h ? (sky === 'night' ? '#c58af9' : '#6a2d91') : (sky === 'night' ? '#9ecae1' : '#1f2a30') },
+        properties: { color: trailColor(a, em, h) },
       });
     }
   }
@@ -1465,39 +1787,58 @@ function redrawAircraftLayer() {
   map.getSource('trails').setData({ type: 'FeatureCollection', features: lines });
 }
 
-async function pollAircraft() {
-  if (relayBase === null) return;
-  try {
-    const j = await getJSON(relayBase + '/api/aircraft', {}, 12000), now = Date.now();
-    for (const a of j.ac) {
-      if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || (a.seen_pos != null && a.seen_pos > 60)) continue;
-      const p = planes.get(a.hex) || { fixes: [] };
-      const last = p.fixes[p.fixes.length - 1];
-      if (!last || last[0] !== a.lon || last[1] !== a.lat) {
-        p.fixes.push([a.lon, a.lat]);
-        if (p.fixes.length > 40) p.fixes.shift();
-      }
-      p.a = a; p.at = now;
-      planes.set(a.hex, p);
-      spot('aircraft', a.t || 'Unknown type', a.hex, [a.desc, a.r].filter(Boolean).join(' · ') || a.hex);
+function applyAircraftPayload(j) {
+  const now = Date.now();
+  lastAircraftAt = now;
+  for (const a of j.ac || []) {
+    if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || (a.seen_pos != null && a.seen_pos > 60)) continue;
+    const isNew = !planes.has(a.hex);
+    const p = planes.get(a.hex) || { fixes: [] };
+    const last = p.fixes[p.fixes.length - 1];
+    if (!last || last[0] !== a.lon || last[1] !== a.lat) {
+      p.fixes.push([a.lon, a.lat]);
+      if (p.fixes.length > 50) p.fixes.shift();
     }
-    for (const [hex, p] of planes) if (now - p.at > 30000) planes.delete(hex);
-    redrawAircraftLayer();
-    feed('aircraft', 'live', 'live', planes.size + ' in range, from ' + j.source);
-    if (selected && selected.kind === 'ac') {
-      if (planes.has(selected.hex)) {
-        selectAircraft(selected.hex, !followSelected);
-      } else {
-        $('detail').querySelector('.sub').textContent = 'Left the 5 nm range (last update ' + clock(now) + ')';
-        followSelected = false;
-        updateFollowButton();
-      }
+    p.a = a; p.at = now;
+    planes.set(a.hex, p);
+    spot('aircraft', a.t || 'Unknown type', a.hex, [a.desc, a.r].filter(Boolean).join(' · ') || a.hex);
+    if (isNew && !firstAircraftBatch) {
+      const label = (a.flight || a.r || a.hex).trim();
+      logEvent(`${label}${isHeli(a) ? ' (heli)' : ''} entered 5 nm range · ${altText(a)}`);
+    } else if (isEmerg(a)) {
+      logEvent(`EMERGENCY squawk ${a.squawk || a.emergency} from ${(a.flight || a.r || a.hex).trim()}`);
     }
-  } catch (e) {
-    feed('aircraft', 'err', 'error', e.message);
-    if (/fetch|network|failed/i.test(e.message)) relayBase = null;
+  }
+  for (const [hex, p] of planes) if (now - p.at > 30000) planes.delete(hex);
+  if (firstAircraftBatch && planes.size > 0) {
+    logEvent(`Tracking ${planes.size} live aircraft within 5 nm (${j.source})`);
+    firstAircraftBatch = false;
+  }
+  redrawAircraftLayer();
+  feed('aircraft', 'live', sse && sse.readyState === 1 ? 'stream' : 'live', planes.size + ' in range, from ' + j.source);
+  if (selected && selected.kind === 'ac') {
+    if (planes.has(selected.hex)) {
+      selectAircraft(selected.hex, !followSelected);
+    } else {
+      $('detail').querySelector('.sub').textContent = 'Left the 5 nm range (last update ' + clock(now) + ')';
+      followSelected = false;
+      updateFollowButton();
+    }
   }
   motion();
+}
+
+async function pollAircraft() {
+  if (relayBase === null) return;
+  if (sse && sse.readyState === 1) return; // SSE is actively pushing
+  try {
+    const j = await getJSON(relayBase + '/api/aircraft', {}, 12000);
+    applyAircraftPayload(j);
+  } catch (e) {
+    feed('aircraft', 'err', 'error', e.message);
+    if (/fetch|network|failed/i.test(e.message)) { relayBase = null; closeStream(); }
+    motion();
+  }
 }
 
 function selectAircraft(hex, quiet) {
@@ -1527,15 +1868,17 @@ function selectAircraft(hex, quiet) {
   if (!quiet) go([a.lon, a.lat], 13.5, { duration: followSelected ? 800 : 1200 });
 }
 
-/* ---------- Buses (relay -> NJ Transit MyBusNow) ---------- */
+/* ---------- Buses (SSE or polling -> relay -> NJ Transit MyBusNow) ---------- */
 let busList = [];
 let busFeedTime = '';
-async function pollBuses() {
-  if (relayBase === null) return;
-  try {
-    const j = await getJSON(relayBase + '/api/buses', {}, 15000);
-    busList = j.buses || [];
-    busFeedTime = j.feedTime || '';
+let busRestricted = false;
+const seenBusIds = new Set();
+
+function applyBusPayload(j) {
+  busRestricted = false;
+  busList = j.buses || [];
+  busFeedTime = j.feedTime || '';
+  if (map && map.getSource('buses')) {
     map.getSource('buses').setData({
       type: 'FeatureCollection',
       features: busList.map((b) => ({
@@ -1544,13 +1887,38 @@ async function pollBuses() {
         properties: { id: b.id, route: b.route },
       })),
     });
-    for (const b of busList) spot('bus', 'Route ' + b.route, b.id, 'bus ' + b.id);
-    feed('buses', 'live', 'live', plural(busList.length, 'bus', 'buses') + ' nearby on routes ' + j.routes.join(', ') + (j.errors.length ? '. Some routes failed: ' + j.errors.join('; ') : ''));
-    if (selected && selected.kind === 'bus') selectBus(selected.id, !followSelected);
-  } catch (e) {
-    feed('buses', 'err', 'error', e.message);
+  }
+  for (const b of busList) {
+    spot('bus', 'Route ' + b.route, b.id, 'bus ' + b.id);
+    if (!seenBusIds.has(b.id)) {
+      seenBusIds.add(b.id);
+      logEvent(`NJ Transit route ${b.route} (#${b.id}) active · ${b.headsign || b.destination}`);
+    }
+  }
+  feed('buses', 'live', 'live', plural(busList.length, 'bus', 'buses') + ' nearby on routes ' + j.routes.join(', ') + (j.errors && j.errors.length ? '. Partial errors: ' + j.errors.length + ' routes' : ''));
+  if (selected && selected.kind === 'bus') selectBus(selected.id, !followSelected);
+  motion();
+}
+
+function handleBusError(msg, code) {
+  busRestricted = code === 'UPSTREAM_RESTRICTED' || /HTTP 403|restricted/i.test(msg);
+  if (busRestricted) {
+    feed('buses', 'off', 'restricted', 'NJ Transit MyBusNow is rate-limiting automated requests (HTTP 403). Retrying automatically.', ['Open MyBusNow map', 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp']);
+  } else {
+    feed('buses', 'err', 'error', msg);
   }
   motion();
+}
+
+async function pollBuses() {
+  if (relayBase === null) return;
+  if (sse && sse.readyState === 1) return;
+  try {
+    const j = await getJSON(relayBase + '/api/buses', {}, 15000);
+    applyBusPayload(j);
+  } catch (e) {
+    handleBusError(e.message, e.code || '');
+  }
 }
 
 function selectBus(id, quiet) {
@@ -1568,6 +1936,7 @@ function selectBus(id, quiet) {
       ['Bus number', b.id],
       ['Feed time', busFeedTime],
     ],
+    links: [['Open MyBusNow', 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp']],
     src: 'NJ Transit MyBusNow',
   });
   if (!quiet) go([b.lon, b.lat], 15, { duration: followSelected ? 800 : 1200 });
@@ -1578,23 +1947,51 @@ function motion() {
   if (relayBase === null) {
     box.className = 'card read warn';
     box.querySelector('.big').textContent = 'Relay not connected';
-    box.querySelector('.sub').textContent = 'Run node server.js locally or add a relay URL in Live feeds for aircraft and buses.';
+    box.querySelector('.sub').textContent = 'Run node server.js locally or add a relay URL in Live feeds for live 3s aircraft & bus streaming.';
+    $('motionAge').textContent = '';
     $('tvMove').textContent = '';
     return;
   }
   const helis = [...planes.values()].filter((p) => isHeli(p.a)).length;
-  const busErr = FEEDS.buses.state === 'err';
+  const low = [...planes.values()].filter((p) => typeof p.a.alt_baro === 'number' && p.a.alt_baro < 3000).length;
+  const busNote = busRestricted ? ' · NJT bus feed restricted' : FEEDS.buses.state === 'err' ? ' · bus feed unavailable' : '';
   box.className = 'card read ' + (em.length ? 'crit' : 'ok');
-  box.querySelector('.big').textContent = planes.size + ' aircraft' + (busErr ? '' : ' · ' + plural(busList.length, 'bus', 'buses'));
-  box.querySelector('.sub').textContent = em.length
+  box.querySelector('.big').textContent = planes.size + ' aircraft' + (busRestricted || FEEDS.buses.state === 'err' ? '' : ' · ' + plural(busList.length, 'bus', 'buses'));
+  const sub = box.querySelector('.sub');
+  sub.textContent = em.length
     ? 'Emergency code from ' + em.map((p) => (p.a.flight || p.a.r || p.a.hex).trim()).join(', ')
-    : plural(helis, 'helicopter', 'helicopters') + ' in range.' + (busErr ? ' Bus feed currently unavailable.' : ' Select anything moving for details.');
-  $('tvMove').textContent = planes.size + ' aircraft' + (busErr ? '' : ', ' + plural(busList.length, 'bus', 'buses'));
+    : `${plural(helis, 'helicopter', 'helicopters')}, ${low} below 3,000 ft${busNote}. `;
+  if (busRestricted) {
+    sub.append(el('a', { href: 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp', target: '_blank', rel: 'noopener', textContent: 'MyBusNow' }));
+  } else {
+    sub.append('Select any marker for details.');
+  }
+  $('tvMove').textContent = planes.size + ' aircraft' + (busRestricted ? '' : ', ' + plural(busList.length, 'bus', 'buses'));
 }
 
-/* ---------- Weather and alerts (National Weather Service) ---------- */
+/* ---------- Weather, 6h forecast, and alerts (National Weather Service) ---------- */
 const NWS = 'https://api.weather.gov', GEO = { headers: { Accept: 'application/geo+json' } };
 let stations = null;
+let hourlyForecastUrl = null;
+
+function renderHourlyStrip(periods) {
+  const strip = $('hourlyStrip');
+  if (!Array.isArray(periods) || !periods.length) { strip.hidden = true; return; }
+  strip.textContent = '';
+  for (const p of periods.slice(0, 6)) {
+    const dt = new Date(p.startTime);
+    const hr = dt.toLocaleTimeString('en-US', { hour: 'numeric', timeZone: 'America/New_York' }).replace(' ', '').toLowerCase();
+    const pop = p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value != null ? p.probabilityOfPrecipitation.value : 0;
+    strip.append(
+      el('div', { className: 'hr-cell', title: p.shortForecast },
+        el('span', { className: 'hr-t', textContent: hr }),
+        el('span', { className: 'hr-v', textContent: p.temperature + '°' }),
+        el('span', { className: 'hr-p', textContent: pop > 0 ? pop + '%' : '·' })
+      )
+    );
+  }
+  strip.hidden = false;
+}
 
 async function pollWeather() {
   const box = $('wx');
@@ -1602,8 +1999,12 @@ async function pollWeather() {
     if (!stations) {
       const pt = await getJSON(`${NWS}/points/${CENTER[1]},${CENTER[0]}`, GEO);
       $('tdZone').textContent = pt.properties.forecastZone.split('/').pop() + ' (county ' + pt.properties.county.split('/').pop() + ')';
+      hourlyForecastUrl = pt.properties.forecastHourly;
       const st = await getJSON(pt.properties.observationStations, GEO);
       stations = st.features.slice(0, 5).map((f) => ({ id: f.properties.stationIdentifier, name: f.properties.name }));
+    }
+    if (hourlyForecastUrl) {
+      getJSON(hourlyForecastUrl, GEO).then((h) => renderHourlyStrip(h.properties && h.properties.periods)).catch(() => {});
     }
     for (const s of stations) {
       const o = (await getJSON(`${NWS}/stations/${s.id}/observations/latest`, GEO)).properties;
@@ -1612,8 +2013,8 @@ async function pollWeather() {
       const feelsC = o.windChill && o.windChill.value != null ? o.windChill.value : o.heatIndex && o.heatIndex.value != null ? o.heatIndex.value : null;
       const feelsF = feelsC != null ? feelsC * 9 / 5 + 32 : null;
       const wind = o.windSpeed.value != null ? fmt(o.windSpeed.value * 0.621371) + ' mph' : null;
-      const vis = o.visibility.value != null ? fmt(o.visibility.value / 1609.34, 1) + ' mi visibility' : null;
-      const rh = o.relativeHumidity && o.relativeHumidity.value != null ? fmt(o.relativeHumidity.value) + '% humidity' : null;
+      const vis = o.visibility.value != null ? fmt(o.visibility.value / 1609.34, 1) + ' mi vis' : null;
+      const rh = o.relativeHumidity && o.relativeHumidity.value != null ? fmt(o.relativeHumidity.value) + '% RH' : null;
       const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
       const dir = o.windDirection.value != null ? dirs[Math.round(o.windDirection.value / 45) % 8] + ' ' : '';
 
@@ -1621,12 +2022,12 @@ async function pollWeather() {
       box.querySelector('.big').textContent = fmt(f) + '°F' + (o.textDescription ? ' · ' + o.textDescription : '');
       const sub = box.querySelector('.sub');
       sub.textContent = [
-        feelsF != null && Math.abs(feelsF - f) >= 3 ? 'Feels like ' + fmt(feelsF) + '°F' : null,
-        wind ? 'Wind ' + dir + wind : 'Wind calm or not reported',
+        feelsF != null && Math.abs(feelsF - f) >= 3 ? 'Feels ' + fmt(feelsF) + '°F' : null,
+        wind ? 'Wind ' + dir + wind : 'Wind calm',
         rh,
         vis,
-        'Measured at ' + s.name + ', ' + clock(o.timestamp),
-      ].filter(Boolean).join('. ') + '. ';
+        s.id + ' ' + clock(o.timestamp),
+      ].filter(Boolean).join(' · ') + ' · ';
       sub.append(el('a', {
         href: `https://forecast.weather.gov/MapClick.php?lat=${CENTER[1]}&lon=${CENTER[0]}`,
         target: '_blank',
@@ -1634,7 +2035,7 @@ async function pollWeather() {
         textContent: 'NWS forecast',
       }));
       $('tvWx').textContent = fmt(f) + '°F ' + (o.textDescription || '');
-      feed('wx', 'live', 'live', 'Station ' + s.id);
+      feed('wx', 'live', 'live', 'Station ' + s.id + ' + 6h forecast');
       return;
     }
     throw new Error('no nearby station reported a temperature');
@@ -1683,7 +2084,10 @@ async function pollAlerts() {
         sub.append(row);
       }
       $('tvAlert').textContent = 'ALERT: ' + list.map((a) => a.event).join(', ');
-      if (ids && ids !== prevAlertIds) announce('Active weather alert: ' + list.map((a) => a.event).join(', '));
+      if (ids && ids !== prevAlertIds) {
+        announce('Active weather alert: ' + list.map((a) => a.event).join(', '));
+        logEvent('NWS alert: ' + list.map((a) => a.event).join(', '));
+      }
     }
     prevAlertIds = ids;
     feed('alerts', 'live', 'live', list.length + ' active');
@@ -1695,7 +2099,7 @@ async function pollAlerts() {
   }
 }
 
-/* ---------- Hudson tide (NOAA CO-OPS 8518750, The Battery) ---------- */
+/* ---------- Hudson River (NOAA CO-OPS 8518750: tide, water temp, pressure) ---------- */
 const COOPS = 'https://api.tidesandcurrents.noaa.gov', ST = '8518750';
 const eastern = (d) => {
   const p = Object.fromEntries(
@@ -1722,14 +2126,12 @@ function renderTideSparkline(hourlyPreds, nowEastern, curVal) {
   const minV = Math.min(...vals, curVal) - 0.3;
   const maxV = Math.max(...vals, curVal) + 0.3;
   const span = Math.max(0.5, maxV - minV);
-  const W = 220, H = 46, padX = 4, padY = 6;
+  const W = 220, H = 44, padX = 4, padY = 5;
   const xFor = (i) => padX + (i / (hourlyPreds.length - 1)) * (W - padX * 2);
   const yFor = (v) => H - padY - ((v - minV) / span) * (H - padY * 2);
 
   const pts = hourlyPreds.map((p, i) => `${xFor(i).toFixed(1)},${yFor(parseFloat(p.v)).toFixed(1)}`);
   const areaPts = `${xFor(0).toFixed(1)},${(H - padY).toFixed(1)} ${pts.join(' ')} ${xFor(hourlyPreds.length - 1).toFixed(1)},${(H - padY).toFixed(1)}`;
-
-  // Locate current hour position along today's 24h curve
   const [hh, mm] = nowEastern.slice(11).split(':').map(Number);
   const frac = Math.max(0, Math.min(1, (hh * 60 + mm) / (23 * 60)));
   const dotX = padX + frac * (W - padX * 2);
@@ -1761,11 +2163,13 @@ async function pollTide() {
   const todayStr = eastern(new Date()).slice(0, 10).replace(/-/g, '');
   try {
     if (!flood) flood = await getJSON(`${COOPS}/mdapi/prod/webapi/stations/${ST}/floodlevels.json`);
-    const [lvl, stnd, pred, hourly] = await Promise.all([
+    const [lvl, stnd, pred, hourly, wtemp, press] = await Promise.all([
       getJSON(q({ product: 'water_level', datum: 'MLLW', range: 1 })),
       getJSON(q({ product: 'water_level', datum: 'STND', date: 'latest' })),
       getJSON(q({ product: 'predictions', datum: 'MLLW', interval: 'hilo', begin_date: todayStr, range: 48 })),
       getJSON(q({ product: 'predictions', datum: 'MLLW', interval: 'h', begin_date: todayStr, range: 24 })).catch(() => null),
+      getJSON(q({ product: 'water_temperature', date: 'latest' })).catch(() => null),
+      getJSON(q({ product: 'air_pressure', date: 'latest' })).catch(() => null),
     ]);
     if (lvl.error || stnd.error || pred.error) throw new Error((lvl.error || stnd.error || pred.error).message);
 
@@ -1782,6 +2186,11 @@ async function pollTide() {
     const hi = todayVals.length ? Math.max(...todayVals) : 5;
     const pct = hi > lo ? Math.max(2, Math.min(100, ((v - lo) / (hi - lo)) * 100)) : 50;
 
+    const wt = wtemp && wtemp.data && wtemp.data[0] ? parseFloat(wtemp.data[0].v) : NaN;
+    $('waterTemp').textContent = Number.isFinite(wt) ? `Water ${fmt(wt, 1)}°F` : '';
+    const bp = press && press.data && press.data[0] ? parseFloat(press.data[0].v) : NaN;
+    $('wxPressure').textContent = Number.isFinite(bp) ? `${fmt(bp, 0)} mb` : '';
+
     const sv = stnd.data && stnd.data[0] ? parseFloat(stnd.data[0].v) : NaN;
     const stage = Number.isFinite(sv)
       ? (sv >= flood.nos_major ? 'Major flood stage' : sv >= flood.nos_moderate ? 'Moderate flood stage' : sv >= flood.nos_minor ? 'Minor flood stage' : null)
@@ -1794,17 +2203,17 @@ async function pollTide() {
     const g = box.querySelector('.gauge');
     g.hidden = false;
     g.firstElementChild.style.width = pct + '%';
-    g.title = 'Between the predicted low (' + fmt(lo, 1) + ' ft) and high (' + fmt(hi, 1) + ' ft)';
+    g.title = 'Between predicted low (' + fmt(lo, 1) + ' ft) and high (' + fmt(hi, 1) + ' ft)';
 
     const floodText = Number.isFinite(sv)
-      ? (stage ? stage + ' at the gauge. ' : fmt(flood.nos_minor - sv, 1) + ' ft below minor flood stage. ')
+      ? (stage ? stage + ' at the gauge. ' : fmt(flood.nos_minor - sv, 1) + ' ft below minor flood. ')
       : '';
     box.querySelector('.sub').textContent =
       floodText +
       (next ? 'Next ' + (next.type === 'H' ? 'high' : 'low') + ' ' + t12(next.t) + ' (' + fmt(next.v, 1) + ' ft). ' : '') +
-      'NOAA gauge at The Battery, ' + t12(cur.t) + ', above low-water datum.';
-    $('tvTide').textContent = 'Tide ' + fmt(v, 1) + ' ft ' + trend;
-    feed('tide', 'live', 'live', 'Reading from ' + t12(cur.t));
+      'NOAA The Battery, ' + t12(cur.t) + '.';
+    $('tvTide').textContent = 'Hudson ' + fmt(v, 1) + ' ft ' + trend + (Number.isFinite(wt) ? ' (' + fmt(wt, 0) + '°F)' : '');
+    feed('tide', 'live', 'live', 'Reading ' + t12(cur.t) + (Number.isFinite(wt) ? ', water ' + fmt(wt, 1) + '°F' : ''));
   } catch (e) {
     box.className = 'card read warn';
     box.querySelector('.sub').textContent = 'Tide is unavailable: ' + e.message;
@@ -1812,10 +2221,89 @@ async function pollTide() {
   }
 }
 
-/* ---------- Mapped safety equipment (OpenStreetMap via Overpass; cached a week) ---------- */
+/* ---------- Air Quality (Open-Meteo EPA US AQI) & Regional Seismic (USGS) ---------- */
+let latestAqi = null;
+let latestQuakes = [];
+
+function aqiCategory(v) {
+  if (v <= 50) return ['Good', 'ok'];
+  if (v <= 100) return ['Moderate', 'ok'];
+  if (v <= 150) return ['Sensitive groups', 'warn'];
+  if (v <= 200) return ['Unhealthy', 'crit'];
+  return ['Very unhealthy', 'crit'];
+}
+
+function renderAirAndSeismic() {
+  const box = $('air'), big = box.querySelector('.big'), sub = box.querySelector('.sub');
+  if (latestAqi) {
+    const [cat, sev] = aqiCategory(latestAqi.us_aqi);
+    box.className = 'card read ' + (latestQuakes.some((q) => q.mag >= 3.0) ? 'warn' : sev);
+    big.textContent = `AQI ${fmt(latestAqi.us_aqi)} · ${cat}`;
+    const parts = [];
+    if (latestAqi.pm2_5 != null) parts.push(`PM2.5 ${fmt(latestAqi.pm2_5, 1)} µg/m³`);
+    if (latestAqi.ozone != null) parts.push(`O₃ ${fmt(latestAqi.ozone)}`);
+    if (latestQuakes.length) {
+      const q = latestQuakes[0];
+      parts.push(`Nearest quake M${fmt(q.mag, 1)} (${fmt(q.distMi, 0)} mi)`);
+    } else {
+      parts.push('No quakes within 150 km (7d)');
+    }
+    sub.textContent = parts.join(' · ');
+    $('tvAqi').textContent = `AQI ${fmt(latestAqi.us_aqi)} (${cat})`;
+  }
+  $('quakeTag').textContent = latestQuakes.length ? plural(latestQuakes.length, 'quake', 'quakes') : 'Quiet';
+}
+
+async function pollAirQuality() {
+  try {
+    const u = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER[1]}&longitude=${CENTER[0]}&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&timezone=America%2FNew_York`;
+    const j = await getJSON(u, {}, 10000);
+    if (!j.current || j.current.us_aqi == null) throw new Error('missing AQI');
+    latestAqi = j.current;
+    renderAirAndSeismic();
+    const [cat] = aqiCategory(latestAqi.us_aqi);
+    feed('aqi', 'live', 'live', `US AQI ${fmt(latestAqi.us_aqi)} (${cat}), PM2.5 ${fmt(latestAqi.pm2_5, 1)} µg/m³`);
+  } catch (e) {
+    feed('aqi', 'err', 'error', e.message);
+  }
+}
+
+async function pollQuakes() {
+  try {
+    const start = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const u = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${CENTER[1]}&longitude=${CENTER[0]}&maxradiuskm=150&starttime=${start}&orderby=time&limit=10`;
+    const j = await getJSON(u, {}, 10000);
+    const feats = (j.features || []).map((f) => {
+      const [lon, lat, depth] = f.geometry.coordinates;
+      const distMi = milesBetween(CENTER, [lon, lat]);
+      return {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: {
+          mag: f.properties.mag || 0,
+          place: f.properties.place || 'NY/NJ region',
+          time: f.properties.time,
+          depth: depth || 0,
+          distMi,
+          url: f.properties.url || '',
+        },
+      };
+    });
+    latestQuakes = feats.map((f) => f.properties);
+    if (map && map.getSource('quakes')) {
+      map.getSource('quakes').setData({ type: 'FeatureCollection', features: feats });
+    }
+    renderAirAndSeismic();
+    feed('quakes', 'live', 'live', feats.length ? `${plural(feats.length, 'event', 'events')} within 150 km in past 7d` : '0 events within 150 km in past 7d');
+  } catch (e) {
+    feed('quakes', 'err', 'error', e.message);
+  }
+}
+
+/* ---------- Mapped safety equipment (relay /api/extras or Overpass; cached a week) ---------- */
 async function loadExtras() {
-  const KEY = 'tinyEdgewater.extras.v1';
-  const apply = (els, when) => {
+  const KEY = 'tinyEdgewater.extras.v2';
+  const apply = (els, when, source) => {
     const labels = {
       fire_hydrant: 'Fire hydrant', defibrillator: 'Defibrillator (AED)', phone: 'Emergency phone',
       life_ring: 'Life ring', assembly_point: 'Assembly point', ambulance_station: 'Ambulance station', water_rescue: 'Water rescue',
@@ -1830,33 +2318,48 @@ async function loadExtras() {
         rows: JSON.stringify(Object.entries(e.tags).filter(([k]) => !/^(source|created_by)/.test(k)).slice(0, 8)),
       },
     }));
-    map.getSource('extras').setData({ type: 'FeatureCollection', features: feats });
+    if (map && map.getSource('extras')) map.getSource('extras').setData({ type: 'FeatureCollection', features: feats });
     const n = (k) => feats.filter((f) => f.properties.kind === k).length;
-    feed('extras', 'live', 'loaded', feats.length + ' points in the borough (' + n('fire_hydrant') + ' hydrants, ' + n('defibrillator') + ' defibrillators). Zoom in to see them. Fetched ' + new Date(when).toLocaleDateString('en-US'));
+    feed('extras', 'live', 'loaded', `${feats.length} points in Edgewater (${n('fire_hydrant')} hydrants, ${n('defibrillator')} AEDs)` + (source ? ' via ' + source : '') + '. Zoom in to view. ' + new Date(when).toLocaleDateString('en-US'));
   };
+
   try {
     const c = JSON.parse(localStorage.getItem(KEY));
-    if (c && Array.isArray(c.els) && c.els.length > 0 && Date.now() - c.at < 6048e5) return apply(c.els, c.at);
+    if (c && Array.isArray(c.els) && c.els.length > 0 && Date.now() - c.at < 6048e5) return apply(c.els, c.at, c.src);
   } catch (e) {}
-  const q = '[out:json][timeout:25];area(3600170593)->.e;node["emergency"](area.e);out tags 600;';
+
+  // Try relay first when available (server-side cached across Overpass mirrors)
+  if (relayBase !== null) {
+    try {
+      const j = await getJSON(relayBase + '/api/extras', {}, 16000);
+      if (Array.isArray(j.elements)) {
+        if (j.elements.length > 0) {
+          try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), els: j.elements, src: j.source })); } catch (e) {}
+        }
+        return apply(j.elements, Date.now(), j.source);
+      }
+    } catch (e) {}
+  }
+
+  const q = '[out:json][timeout:20];node["emergency"](40.7976,-73.9945,40.8481,-73.9542);out tags 500;';
   for (const host of ['https://overpass-api.de', 'https://overpass.kumi.systems', 'https://overpass.private.coffee']) {
     try {
       const j = await getJSON(host + '/api/interpreter', {
         method: 'POST',
         body: 'data=' + encodeURIComponent(q),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      }, 30000);
+      }, 20000);
       if (!Array.isArray(j.elements)) throw new Error('bad response');
       if (j.elements.length > 0) {
-        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), els: j.elements })); } catch (e) {}
+        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), els: j.elements, src: new URL(host).host })); } catch (e) {}
       }
-      return apply(j.elements, Date.now());
+      return apply(j.elements, Date.now(), new URL(host).host);
     } catch (e) {}
   }
-  feed('extras', 'err', 'unavailable', 'The OpenStreetMap query servers did not answer. It will try again next time the page opens');
+  feed('extras', 'off', 'busy', 'Public OpenStreetMap Overpass servers are at capacity right now; will retry on refresh');
 }
 
-/* ---------- Spotted (deduplicated by unique ICAO hex / bus ID) ---------- */
+/* ---------- Spotted ---------- */
 let spotted = { aircraft: {}, bus: {} };
 try { spotted = Object.assign(spotted, JSON.parse(localStorage.getItem('tinyEdgewater.spotted')) || {}); } catch (e) {}
 let spotDirty = false;
@@ -1934,8 +2437,13 @@ for (const cb of document.querySelectorAll('input[data-layer]')) {
     const key = cb.dataset.layer;
     if (key === 'buildings3d' && map && map.getLayer('buildings')) {
       map.setLayoutProperty('buildings', 'visibility', vis);
+    } else if (key === 'radar') {
+      radarVisible = on;
+      if (map && map.getLayer('radar')) map.setLayoutProperty('radar', 'visibility', vis);
     } else if (key === 'aircraft' && map) {
       for (const l of ['aircraft', 'trails']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+    } else if (key === 'ring' && map && map.getLayer('ring')) {
+      map.setLayoutProperty('ring', 'visibility', vis);
     } else if (key === 'buses' && map) {
       for (const l of ['buses', 'bus-label']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
     } else if (key === 'extras' && map && map.getLayer('extras')) {
@@ -1967,12 +2475,12 @@ $('relayForm').addEventListener('submit', async (e) => {
     else localStorage.removeItem(RELAY_STORAGE_KEY);
   } catch (err) {}
   relayBase = null;
+  closeStream();
   if (await findRelay()) {
     feed('aircraft', 'wait', 'connecting');
     feed('buses', 'wait', 'connecting');
-    pollAircraft();
-    pollBuses();
-    showToast('Connected to relay');
+    if (!connectStream()) { pollAircraft(); pollBuses(); }
+    showToast('Connected to live relay');
   } else {
     feed('aircraft', 'off', 'relay off');
     feed('buses', 'off', 'relay off');
@@ -1982,14 +2490,19 @@ $('relayForm').addEventListener('submit', async (e) => {
 });
 
 $('refreshFeeds').addEventListener('click', async () => {
-  showToast('Refreshing live feeds…');
+  showToast('Refreshing all live feeds…');
   pollWeather();
   pollAlerts();
   pollTide();
+  pollRadar();
+  pollAirQuality();
+  pollQuakes();
+  loadExtras();
   if (relayBase === null) await findRelay();
   if (relayBase !== null) {
-    pollAircraft();
-    pollBuses();
+    if (!sse || sse.readyState !== 1) {
+      if (!connectStream()) { pollAircraft(); pollBuses(); }
+    }
   } else {
     motion();
   }
@@ -2074,34 +2587,47 @@ document.addEventListener('keydown', (e) => {
   else if (!$('detail').hidden) closeDetail();
   else if ($('results').childElementCount) { $('results').textContent = ''; }
 });
-setInterval(() => { $('tvClock').textContent = clock(Date.now()) + ' in Edgewater'; }, 1000);
+
+setInterval(() => {
+  $('tvClock').textContent = clockSec(Date.now()) + ' in Edgewater';
+  if (lastAircraftAt) {
+    const sec = Math.max(0, Math.floor((Date.now() - lastAircraftAt) / 1000));
+    $('motionAge').textContent = sec < 2 ? 'just now' : `${sec}s ago`;
+  }
+}, 1000);
 
 /* ---------- Start ---------- */
 function every(ms, fn) { fn(); setInterval(() => { if (!document.hidden) fn(); }, ms); }
 async function startFeeds() {
   every(300000, pollWeather);
   every(120000, pollAlerts);
-  every(360000, pollTide);
+  every(300000, pollTide);
+  every(300000, pollRadar);
+  every(600000, pollAirQuality);
+  every(300000, pollQuakes);
   every(60000, () => applySky(false));
   every(10000, renderSpotted);
-  loadExtras();
 
   const relay = async () => {
     if (relayBase !== null) return;
     if (await findRelay()) {
       feed('aircraft', 'wait', 'connecting');
       feed('buses', 'wait', 'connecting');
-      pollAircraft();
-      pollBuses();
+      if (!connectStream()) {
+        pollAircraft();
+        pollBuses();
+      }
+      loadExtras();
     } else {
       feed('aircraft', 'off', 'relay off');
       feed('buses', 'off', 'relay off');
       motion();
+      if (FEEDS.extras.state === 'wait') loadExtras();
     }
   };
   every(20000, relay);
-  setInterval(() => { if (!document.hidden) pollAircraft(); }, 5000);
-  setInterval(() => { if (!document.hidden) pollBuses(); }, 15000);
+  setInterval(() => { if (!document.hidden) pollAircraft(); }, 4000);
+  setInterval(() => { if (!document.hidden) pollBuses(); }, 20000);
 }
 
 feed('map', 'wait', 'loading');
