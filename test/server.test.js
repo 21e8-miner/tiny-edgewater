@@ -6,6 +6,7 @@ const {
   parseBuses,
   parseFaaStatus,
   decodeXml,
+  decodeGtfsRtVehicles,
   normalizeAircraftPayload,
   normalizeOpenSkyPayload,
   createServer,
@@ -76,6 +77,43 @@ test('normalizeAircraftPayload supports v3 (ac), v2 (aircraft), and OpenSky stat
   assert.equal(os.ac[0].seen_pos, 2);
 
   assert.throws(() => normalizeAircraftPayload('bad', {}), /returned no aircraft list/);
+});
+
+test('decodeGtfsRtVehicles decodes both binary GTFS-RT protobuf and ProtoJSON payloads', () => {
+  // Build a minimal valid GTFS-RT FeedMessage protobuf by hand
+  const varint = (n) => {
+    const out = [];
+    let v = n;
+    do { let b = v & 0x7f; v = Math.floor(v / 128); if (v > 0) b |= 0x80; out.push(b); } while (v > 0);
+    return Buffer.from(out);
+  };
+  const lenDelim = (field, payload) => Buffer.concat([varint((field << 3) | 2), varint(payload.length), payload]);
+  const f32 = (field, num) => { const b = Buffer.alloc(4); b.writeFloatLE(num, 0); return Buffer.concat([varint((field << 3) | 5), b]); };
+
+  const trip = Buffer.concat([lenDelim(5, Buffer.from('158')), varint((6 << 3) | 0), varint(1)]);
+  const pos = Buffer.concat([f32(1, 40.8235), f32(2, -73.977), f32(3, 185)]);
+  const vehDesc = lenDelim(2, Buffer.from('5512'));
+  const vehPos = Buffer.concat([lenDelim(1, trip), lenDelim(2, pos), lenDelim(8, vehDesc)]);
+  const entity = Buffer.concat([lenDelim(1, Buffer.from('e1')), lenDelim(4, vehPos)]);
+  const header = Buffer.concat([varint((3 << 3) | 0), varint(1796325000)]);
+  const feedMsg = Buffer.concat([lenDelim(1, header), lenDelim(2, entity)]);
+
+  const decoded = decodeGtfsRtVehicles(feedMsg);
+  assert.equal(decoded.buses.length, 1);
+  assert.equal(decoded.buses[0].id, '5512');
+  assert.equal(decoded.buses[0].route, '158');
+  assert.equal(decoded.buses[0].direction, 'Inbound');
+  assert.ok(Math.abs(decoded.buses[0].lat - 40.8235) < 0.001);
+  assert.ok(Math.abs(decoded.buses[0].lon - (-73.977)) < 0.001);
+  assert.equal(decoded.buses[0].heading, '185°');
+
+  const jsonDecoded = decodeGtfsRtVehicles(Buffer.from(JSON.stringify({
+    header: { timestamp: '1796325000' },
+    entity: [{ id: 'e2', vehicle: { trip: { routeId: '188', directionId: 0 }, position: { latitude: 40.81, longitude: -73.98, bearing: 45 }, vehicle: { label: '7701' } } }],
+  })));
+  assert.equal(jsonDecoded.buses.length, 1);
+  assert.equal(jsonDecoded.buses[0].route, '188');
+  assert.equal(jsonDecoded.buses[0].id, '7701');
 });
 
 test('parseFaaStatus parses ground stops, ground delays, and arrival/departure delays for NYC metro airports', () => {

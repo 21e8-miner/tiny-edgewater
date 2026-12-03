@@ -61,6 +61,204 @@ const ADSB_SOURCES = [
 const sourceCooldown = new Map();
 const COOLDOWN_MS = 60_000;
 let busBlockedUntil = 0;
+let njtTokenCache = { token: '', expiresAt: 0 };
+
+/* ---------- Zero-dependency GTFS-RT Protobuf / JSON vehicle position decoder ---------- */
+function readVarint(buf, pos) {
+  let val = 0, shift = 0, b;
+  while (pos < buf.length) {
+    b = buf[pos++];
+    val += (b & 0x7f) * (2 ** shift);
+    if ((b & 0x80) === 0) return [val, pos];
+    shift += 7;
+    if (shift > 56) throw new Error('protobuf varint overflow');
+  }
+  throw new Error('truncated protobuf varint');
+}
+
+function iterFields(buf, start, end, onField) {
+  let pos = start;
+  while (pos < end) {
+    const [tag, p1] = readVarint(buf, pos);
+    pos = p1;
+    const field = Math.floor(tag / 8);
+    const wire = tag & 7;
+    if (wire === 0) {
+      const [val, p2] = readVarint(buf, pos);
+      pos = p2;
+      onField(field, wire, val);
+    } else if (wire === 1) {
+      onField(field, wire, buf.subarray(pos, pos + 8));
+      pos += 8;
+    } else if (wire === 2) {
+      const [len, p2] = readVarint(buf, pos);
+      pos = p2;
+      onField(field, wire, buf.subarray(pos, pos + len));
+      pos += len;
+    } else if (wire === 5) {
+      onField(field, wire, buf.subarray(pos, pos + 4));
+      pos += 4;
+    } else {
+      throw new Error('unsupported protobuf wire type ' + wire);
+    }
+  }
+}
+
+function decodeGtfsRtVehicles(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
+  // Also accept ProtoJSON if an upstream serves JSON
+  const first = buf.subarray(0, 16).toString('utf8').trim();
+  if (first.startsWith('{')) {
+    const j = JSON.parse(buf.toString('utf8'));
+    const ts = j.header && j.header.timestamp ? new Date(Number(j.header.timestamp) * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) : '';
+    const buses = [];
+    for (const ent of j.entity || []) {
+      const v = ent.vehicle;
+      if (!v || !v.position) continue;
+      const lat = Number(v.position.latitude), lon = Number(v.position.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const deg = v.position.bearing != null ? Number(v.position.bearing) : null;
+      buses.push({
+        id: String((v.vehicle && (v.vehicle.label || v.vehicle.id)) || ent.id || ''),
+        route: String((v.trip && v.trip.routeId) || ''),
+        lat,
+        lon,
+        headsign: (v.trip && v.trip.routeId) ? 'Route ' + v.trip.routeId : '',
+        destination: '',
+        direction: v.trip && v.trip.directionId != null ? (v.trip.directionId === 0 ? 'Outbound' : 'Inbound') : '',
+        heading: Number.isFinite(deg) ? Math.round(deg) + '°' : '',
+        headingDeg: Number.isFinite(deg) ? deg : null,
+      });
+    }
+    return { feedTime: ts, buses };
+  }
+
+  let headerTs = 0;
+  const buses = [];
+  iterFields(buf, 0, buf.length, (field, wire, val) => {
+    if (field === 1 && wire === 2) {
+      iterFields(val, 0, val.length, (hf, hw, hv) => {
+        if (hf === 3 && hw === 0) headerTs = hv;
+      });
+    } else if (field === 2 && wire === 2) {
+      let entId = '', route = '', dirId = null, vehId = '', vehLabel = '', lat = NaN, lon = NaN, bearing = null;
+      iterFields(val, 0, val.length, (ef, ew, ev) => {
+        if (ef === 1 && ew === 2) entId = ev.toString('utf8');
+        else if (ef === 4 && ew === 2) {
+          iterFields(ev, 0, ev.length, (vf, vw, vv) => {
+            if (vf === 1 && vw === 2) {
+              iterFields(vv, 0, vv.length, (tf, tw, tv) => {
+                if (tf === 5 && tw === 2) route = tv.toString('utf8');
+                else if (tf === 6 && tw === 0) dirId = tv;
+              });
+            } else if (vf === 2 && vw === 2) {
+              iterFields(vv, 0, vv.length, (pf, pw, pv) => {
+                if (pf === 1 && pw === 5) lat = pv.readFloatLE(0);
+                else if (pf === 2 && pw === 5) lon = pv.readFloatLE(0);
+                else if (pf === 3 && pw === 5) bearing = pv.readFloatLE(0);
+              });
+            } else if (vf === 8 && vw === 2) {
+              iterFields(vv, 0, vv.length, (df, dw, dv) => {
+                if (df === 1 && dw === 2) vehId = dv.toString('utf8');
+                else if (df === 2 && dw === 2) vehLabel = dv.toString('utf8');
+              });
+            }
+          });
+        }
+      });
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        buses.push({
+          id: vehLabel || vehId || entId,
+          route,
+          lat,
+          lon,
+          headsign: route ? 'Route ' + route : '',
+          destination: '',
+          direction: dirId === 0 ? 'Outbound' : dirId === 1 ? 'Inbound' : '',
+          heading: Number.isFinite(bearing) ? Math.round(bearing) + '°' : '',
+          headingDeg: Number.isFinite(bearing) ? bearing : null,
+        });
+      }
+    }
+  });
+  const feedTime = headerTs
+    ? new Date(headerTs * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })
+    : '';
+  return { feedTime, buses };
+}
+
+async function fetchNjtOfficialBuses() {
+  const customUrl = (process.env.NJT_GTFS_RT_URL || '').trim();
+  const user = (process.env.NJT_USERNAME || '').trim();
+  const pass = (process.env.NJT_PASSWORD || '').trim();
+  const base = (process.env.NJT_API_BASE || 'https://pcsdata.njtransit.com').replace(/\/+$/, '');
+
+  let rawBuf;
+  let sourceName = 'NJ Transit GTFS-RT (Official)';
+
+  if (customUrl) {
+    const r = await fetch(customUrl, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(9000) });
+    if (!r.ok) throw new Error('GTFS-RT URL answered HTTP ' + r.status);
+    rawBuf = Buffer.from(await r.arrayBuffer());
+  } else if (user && pass) {
+    if (!njtTokenCache.token || Date.now() >= njtTokenCache.expiresAt) {
+      const form = new FormData();
+      form.append('username', user);
+      form.append('password', pass);
+      const authRes = await fetch(base + '/api/GTFSG2/authenticateUser', {
+        method: 'POST',
+        body: form,
+        headers: { 'User-Agent': UA, Accept: 'application/json, text/plain' },
+        signal: AbortSignal.timeout(9000),
+      });
+      if (!authRes.ok) throw new Error('NJ Transit auth answered HTTP ' + authRes.status);
+      const authText = await authRes.text();
+      let token = '';
+      try {
+        const j = JSON.parse(authText);
+        token = j.UserToken || j.token || j.Token || '';
+      } catch (e) {
+        token = authText.trim().replace(/^"|"$/g, '');
+      }
+      if (!token) throw new Error('NJ Transit authenticateUser returned no token');
+      njtTokenCache = { token, expiresAt: Date.now() + 23 * 3600 * 1000 };
+    }
+    const form = new FormData();
+    form.append('token', njtTokenCache.token);
+    const vpRes = await fetch(base + '/api/GTFSG2/getVehiclePositions', {
+      method: 'POST',
+      body: form,
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (vpRes.status === 401 || vpRes.status === 403) njtTokenCache = { token: '', expiresAt: 0 };
+    if (!vpRes.ok) throw new Error('NJ Transit getVehiclePositions answered HTTP ' + vpRes.status);
+    rawBuf = Buffer.from(await vpRes.arrayBuffer());
+  } else {
+    return null;
+  }
+
+  const parsed = decodeGtfsRtVehicles(rawBuf);
+  const routeSet = new Set(ROUTES);
+  const seen = new Set();
+  const filtered = [];
+  for (const b of parsed.buses) {
+    if (b.lat < BOX.s || b.lat > BOX.n || b.lon < BOX.w || b.lon > BOX.e) continue;
+    if (b.route && !routeSet.has(String(b.route))) continue;
+    const key = b.id || `${b.route}:${b.lat}:${b.lon}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    filtered.push(b);
+  }
+  return {
+    source: sourceName,
+    fetchedAt: Date.now(),
+    feedTime: parsed.feedTime,
+    routes: ROUTES,
+    buses: filtered,
+    errors: [],
+  };
+}
 
 async function getText(url, ms = 5500, opts = {}) {
   const ctl = new AbortController();
@@ -211,10 +409,15 @@ function parseBuses(xml) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function buses() {
+  // 1. Prefer official NJ Transit GTFS-RT API when credentials or feed URL are configured
+  if ((process.env.NJT_USERNAME && process.env.NJT_PASSWORD) || process.env.NJT_GTFS_RT_URL) {
+    return await fetchNjtOfficialBuses();
+  }
+
   const now = Date.now();
   if (busBlockedUntil > now) {
-    const waitSec = Math.ceil((busBlockedUntil - now) / 1000);
-    const err = new Error(`NJ Transit MyBusNow access restricted (HTTP 403); retrying in ${waitSec}s`);
+    const waitMin = Math.max(1, Math.ceil((busBlockedUntil - now) / 60000));
+    const err = new Error(`NJ Transit MyBusNow requires official portal credentials (HTTP 403); next check in ~${waitMin}m`);
     err.code = 'UPSTREAM_RESTRICTED';
     throw err;
   }
@@ -255,8 +458,8 @@ async function buses() {
   if (errors.length === ROUTES.length) {
     const blocked = errors.every((e) => /HTTP 403/.test(e));
     if (blocked) {
-      busBlockedUntil = Date.now() + 60_000;
-      const err = new Error('NJ Transit MyBusNow returned HTTP 403 (upstream access restricted)');
+      busBlockedUntil = Date.now() + 5 * 60_000;
+      const err = new Error('NJ Transit MyBusNow returned HTTP 403; set NJT_USERNAME and NJT_PASSWORD from developer.njtransit.com');
       err.code = 'UPSTREAM_RESTRICTED';
       throw err;
     }
@@ -565,6 +768,7 @@ module.exports = {
   parseBuses,
   parseFaaStatus,
   decodeXml,
+  decodeGtfsRtVehicles,
   normalizeAircraftPayload,
   normalizeOpenSkyPayload,
   createServer,

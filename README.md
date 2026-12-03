@@ -36,6 +36,16 @@ node server.js
 
 Then open **http://localhost:8787**.
 
+### Enabling Live NJ Transit Buses (Official Free Developer Portal)
+
+NJ Transit restricts automated requests to the unauthenticated `mybusnow.njtransit.com` web endpoint (`HTTP 403`). For reliable, authorized live Edgewater buses (`158`, `188`, `156`, `159`, `181`, `751`, `755`), register a free account at [developer.njtransit.com](https://developer.njtransit.com/) and start the relay with your credentials:
+
+```bash
+NJT_USERNAME="your_username" NJT_PASSWORD="your_password" node server.js
+```
+
+`server.js` authenticates once via NJ Transit's official `GTFSG2/authenticateUser` API, caches the 24-hour token, and decodes the live `GTFSG2/getVehiclePositions` feed with zero dependencies. You can also pass any custom GTFS-RT vehicle positions URL via `NJT_GTFS_RT_URL`.
+
 ### Why is `server.js` needed?
 
 Map tiles (OpenFreeMap), live rain radar (RainViewer), weather & hourly forecast (NWS), weather alerts (NWS), Hudson tide/water temp/pressure (NOAA), air quality (Open-Meteo), and seismic events (USGS) all work directly in the browser on GitHub Pages with no backend.

@@ -2154,9 +2154,15 @@ function applyBusPayload(j) {
 }
 
 function handleBusError(msg, code) {
-  busRestricted = code === 'UPSTREAM_RESTRICTED' || /HTTP 403|restricted/i.test(msg);
+  busRestricted = code === 'UPSTREAM_RESTRICTED' || /HTTP 403|restricted|portal credentials/i.test(msg);
   if (busRestricted) {
-    feed('buses', 'off', 'restricted', 'NJ Transit MyBusNow is rate-limiting automated requests (HTTP 403). Retrying automatically.', ['Open MyBusNow map', 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp']);
+    feed(
+      'buses',
+      'off',
+      'key needed',
+      'NJ Transit blocks unauthenticated MyBusNow scraping (HTTP 403). Add free NJT_USERNAME & NJT_PASSWORD from developer.njtransit.com to server.js, or view directly:',
+      ['Open MyBusNow ↗', 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp']
+    );
   } else {
     feed('buses', 'err', 'error', msg);
   }
@@ -2283,9 +2289,9 @@ function motion() {
   const sub = box.querySelector('.sub');
   sub.textContent = em.length
     ? 'Emergency code from ' + em.map((p) => (p.a.flight || p.a.r || p.a.hex).trim()).join(', ')
-    : `${plural(helis, 'helicopter', 'helicopters')}, ${low} below 3,000 ft${busNote}. `;
+    : `${plural(helis, 'helicopter', 'helicopters')}, ${low} below 3,000 ft. `;
   if (busRestricted) {
-    sub.append(el('a', { href: 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp', target: '_blank', rel: 'noopener', textContent: 'MyBusNow' }));
+    sub.append('Buses: ', el('a', { href: 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp', target: '_blank', rel: 'noopener', textContent: 'MyBusNow ↗' }));
   } else {
     sub.append('Select any marker for details.');
   }
