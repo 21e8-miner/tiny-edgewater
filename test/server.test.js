@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parseBuses,
+  parseFaaStatus,
   decodeXml,
   normalizeAircraftPayload,
   normalizeOpenSkyPayload,
@@ -77,10 +78,35 @@ test('normalizeAircraftPayload supports v3 (ac), v2 (aircraft), and OpenSky stat
   assert.throws(() => normalizeAircraftPayload('bad', {}), /returned no aircraft list/);
 });
 
+test('parseFaaStatus parses ground stops, ground delays, and arrival/departure delays for NYC metro airports', () => {
+  const xml = `
+    <AIRPORT_STATUS_INFORMATION>
+      <Update_Time>Thu Dec 3 19:00:00 2026 GMT</Update_Time>
+      <Delay_type><Name>Ground Delay Programs</Name><Ground_Delay_List>
+        <Ground_Delay><ARPT>EWR</ARPT><Reason>wind</Reason><Avg>42 minutes</Avg><Max>1 hour</Max></Ground_Delay>
+      </Ground_Delay_List></Delay_type>
+      <Delay_type><Name>Ground Stop</Name><Ground_Stop_List>
+        <Program><ARPT>TEB</ARPT><Reason>volume</Reason><End_Time>20:00 UTC</End_Time></Program>
+      </Ground_Stop_List></Delay_type>
+      <Delay_type><Name>General</Name><Arrival_Departure_Delay_List>
+        <Delay><ARPT>LGA</ARPT><Reason>WX</Reason><Arrival_Departure Type="Arrival"><Min>16 min</Min><Max>30 min</Max><Trend>Increasing</Trend></Arrival_Departure></Delay>
+      </Arrival_Departure_Delay_List></Delay_type>
+    </AIRPORT_STATUS_INFORMATION>
+  `;
+  const parsed = parseFaaStatus(xml, 1000);
+  const byCode = Object.fromEntries(parsed.airports.map((a) => [a.code, a]));
+  assert.equal(byCode.TEB.status, 'ground_stop');
+  assert.equal(byCode.EWR.status, 'ground_delay');
+  assert.equal(byCode.LGA.status, 'delay');
+  assert.equal(byCode.JFK.status, 'normal');
+});
+
 test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS, and 404/405', async () => {
   const srv = createServer({
     aircraft: async () => ({ source: 'mock', fetchedAt: 1, feedNow: 1, radiusNm: 5, ac: [{ hex: 'abc' }] }),
     buses: async () => ({ source: 'mock', fetchedAt: 1, feedTime: '', routes: ['158'], buses: [], errors: [] }),
+    airports: async () => ({ source: 'mock', fetchedAt: 1, updateTime: 'now', airports: [{ code: 'TEB', name: 'Teterboro', status: 'normal', events: [] }] }),
+    cameras: async () => ({ source: 'mock', fetchedAt: 1, cameras: [{ id: 'c1', name: 'Test Cam', lat: 40.82, lon: -73.95, imageUrl: 'https://example.com/1.jpg' }] }),
     extras: async () => ({ source: 'mock', fetchedAt: 1, elements: [] }),
   });
 
@@ -102,6 +128,14 @@ test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS,
     const ex = await fetch(base + '/api/extras');
     assert.equal(ex.status, 200);
     assert.deepEqual((await ex.json()).elements, []);
+
+    const ap = await fetch(base + '/api/airports');
+    assert.equal(ap.status, 200);
+    assert.equal((await ap.json()).airports[0].code, 'TEB');
+
+    const cam = await fetch(base + '/api/cameras');
+    assert.equal(cam.status, 200);
+    assert.equal((await cam.json()).cameras[0].id, 'c1');
 
     // Verify SSE /api/stream emits hello and aircraft events
     const ctl = new AbortController();

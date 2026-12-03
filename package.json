@@ -1,6 +1,6 @@
 {
   "name": "tiny-edgewater",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "A small live 3D model of Edgewater, New Jersey powered by real-time public feeds.",
   "main": "server.js",
   "scripts": {

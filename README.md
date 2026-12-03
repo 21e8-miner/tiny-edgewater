@@ -13,7 +13,9 @@ Inspired by [Tiny SFO](https://tinysfo.com) by Eliot Hertenstein.
 ## Live Feeds & Features
 
 - **3D borough map** built with MapLibre GL and OpenStreetMap vector tiles via OpenFreeMap, height-graded 3D buildings, a toggleable **5 nm ADS-B range ring**, and live solar lighting (**Day / Dusk / Night**, plus manual preview).
-- **Real-time SSE aircraft stream (every 3s)** via local relay with 4-tier automatic failover (`adsb.fi` v3 → `adsb.fi` v2 → `adsb.lol` → `OpenSky Network`), altitude-coded flight trails, climb/descent indicators (`▲`/`▼`), emergency squawk alerts, **Follow** camera toggle, and live ticking update heartbeat.
+- **Real-time SSE aircraft stream (every 3s)** via local relay with 4-tier automatic failover (`adsb.fi` v3 → `adsb.fi` v2 → `adsb.lol` → `OpenSky Network`), quick aircraft filter chips (**All · Helis · < 3k ft · Emerg**), altitude-coded flight trails, climb/descent indicators (`▲`/`▼`), emergency squawk alerts, **Follow** camera toggle, and live ticking update heartbeat.
+- **Live NYC DOT traffic cameras**: 10+ online cameras directly across the Hudson River (Henry Hudson Pkwy 96th–158th St, Riverside Dr, George Washington Bridge approaches) plotted on the 3D map with auto-refreshing live snapshots (every 2.5s) right inside the detail card — works directly on GitHub Pages even without a relay, plus links to 511NJ cameras.
+- **Live FAA airport status (`TEB`, `LGA`, `EWR`, `JFK`)**: live ground stops, ground delays, and arrival/departure delays from `nasstatus.faa.gov` with quick links to LiveATC audio & Bergen County Fire/EMS scanners.
 - **Live precipitation radar** via RainViewer draped directly onto the 3D map with an **Animate 2h radar** loop — works directly in the browser with no relay.
 - **National Weather Service** live conditions, **next-6-hours hourly forecast strip**, barometric pressure, and clickable active alerts.
 - **NOAA Hudson River sensors** (The Battery, station `8518750`): live water level, rising/falling trend, **24-hour SVG predicted tide curve**, flood-stage margin, and real-time **Hudson River water temperature**.
