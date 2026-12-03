@@ -1,0 +1,24 @@
+{
+  "name": "tiny-edgewater",
+  "version": "2.0.0",
+  "description": "A small live 3D model of Edgewater, New Jersey powered by real-time public feeds.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "edgewater",
+    "new-jersey",
+    "maplibre",
+    "adsb",
+    "noaa",
+    "nws",
+    "njtransit",
+    "openstreetmap"
+  ],
+  "license": "MIT"
+}

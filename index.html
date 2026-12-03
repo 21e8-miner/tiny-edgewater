@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="en" data-sky="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tiny Edgewater — Live 3D Borough Model</title>
+<meta name="description" content="A small live 3D model of Edgewater, New Jersey. Real-time ADS-B aircraft, NJ Transit buses, National Weather Service conditions and alerts, NOAA Hudson River tide, and mapped emergency services. Nothing is simulated.">
+<meta name="theme-color" content="#8fb0bd">
+<meta property="og:title" content="Tiny Edgewater">
+<meta property="og:description" content="A small live 3D model of Edgewater, New Jersey with real aircraft, buses, weather, Hudson River tide, and emergency services.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f8a'/%3E%3Cpath d='M5 21c4-2.5 7 2.5 11 0s7 2.5 11 0' fill='none' stroke='%23fbfaf6' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M9 15l5-7 5 7z' fill='%23fbfaf6'/%3E%3Ccircle cx='22.5' cy='10' r='2.5' fill='%23ff8a4c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+@layer reset, theme, base, layout, components, utilities;
+
+@layer reset {
+  html { box-sizing: border-box; }
+  body, div, main, aside, header, nav, section, search, ul, ol, li, dl, dt, dd,
+  h1, h2, h3, p, button, input, label, fieldset, legend, details, summary, code {
+    box-sizing: inherit;
+  }
+  html, body { height: 100%; height: 100dvh; margin: 0; }
+}
+
+@layer theme {
+  :root {
+    --paper: #fbfaf6;
+    --paper-soft: #f3f0e6;
+    --ink: #1f2a30;
+    --muted: #526068;
+    --line: #d6d2c6;
+    --river: #235c75;
+    --signal: #b84a14;
+    --crit: #b3261e;
+    --warn: #8c4f00;
+    --ok: #226045;
+    --shadow: 0 8px 28px rgba(20, 30, 36, 0.18);
+    --radius: 10px;
+    --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    color-scheme: light;
+    accent-color: var(--river);
+  }
+
+  :root[data-sky="dusk"] {
+    --paper: #f7efe7;
+    --paper-soft: #eee2d6;
+    --ink: #22262b;
+    --muted: #5b5552;
+    --line: #cfc0b2;
+    --river: #265973;
+    --signal: #b04616;
+    --shadow: 0 8px 28px rgba(26, 20, 18, 0.24);
+    color-scheme: light;
+  }
+
+  :root[data-sky="night"] {
+    --paper: #161c22;
+    --paper-soft: #1e262f;
+    --ink: #e8edf0;
+    --muted: #9aa7b0;
+    --line: #2d3843;
+    --river: #7fc0dc;
+    --signal: #ff8a4c;
+    --crit: #ff736a;
+    --warn: #f0b040;
+    --ok: #6fcf97;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  body {
+    background: #8fb0bd;
+    color: var(--ink);
+    font: 14px/1.45 var(--body);
+    overflow: hidden;
+  }
+  button, input { font: inherit; color: inherit; }
+  a { color: var(--river); text-underline-offset: 2px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2.5px solid var(--signal); outline-offset: 2px; }
+  code {
+    font: 12.5px var(--mono);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html, body, details, summary, .card, #welcome, #toast {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@layer layout {
+  #map-wrap { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; }
+  #map { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; background: #e8e4d8; }
+
+  #left {
+    position: absolute;
+    inset-inline-start: 12px;
+    inset-block-start: 12px;
+    inline-size: 328px;
+    max-inline-size: calc(100% - 24px);
+    max-block-size: calc(100% - 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 3;
+  }
+
+  #right {
+    position: absolute;
+    inset-inline-end: 12px;
+    inset-block-start: 12px;
+    inline-size: 266px;
+    max-inline-size: calc(100% - 24px);
+    max-block-size: calc(100% - 110px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 2;
+  }
+
+  #detail {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-end: 14px;
+    transform: translateX(-50%);
+    inline-size: 440px;
+    max-inline-size: calc(100% - 24px);
+    max-block-size: min(56dvh, 420px);
+    overflow-y: auto;
+    padding: 14px 16px;
+    z-index: 4;
+  }
+  #detail[hidden] { display: none; }
+}
+
+@layer components {
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  #intro { padding: 14px 16px 12px; }
+  .intro-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block-end: 5px;
+  }
+  #intro h1 {
+    font: 700 22px/1.1 var(--display);
+    margin: 0;
+    letter-spacing: -0.015em;
+  }
+  .intro-actions { display: flex; gap: 5px; align-items: center; }
+  #intro p { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+
+  .icon-btn {
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 7px;
+    padding: 4px 8px;
+    min-block-size: 28px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .icon-btn:hover:not(:disabled) {
+    border-color: var(--river);
+    background: color-mix(in oklab, var(--river) 10%, transparent);
+  }
+  #toggle { display: none; }
+
+  #search {
+    inline-size: 100%;
+    padding: 7px 10px;
+    min-block-size: 34px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper-soft);
+  }
+  #search:focus { border-color: var(--river); background: var(--paper); }
+
+  #results {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    max-block-size: 196px;
+    overflow: auto;
+  }
+  #results:empty { margin-block-start: 0; }
+  #results button {
+    display: block;
+    inline-size: 100%;
+    text-align: start;
+    background: none;
+    border: 0;
+    padding: 6px 6px;
+    min-block-size: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #results button:hover { background: color-mix(in oklab, var(--river) 13%, transparent); }
+  #results small { color: var(--muted); }
+
+  #menu { overflow: auto; min-block-size: 0; }
+  #menu details:not(:first-child) { border-block-start: 1px solid var(--line); }
+  #menu summary {
+    cursor: pointer;
+    padding: 10px 16px;
+    min-block-size: 40px;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+  }
+  #menu summary::-webkit-details-marker { display: none; }
+  #menu summary::after {
+    content: "";
+    inline-size: 8px;
+    block-size: 8px;
+    border-inline-end: 2px solid var(--muted);
+    border-block-end: 2px solid var(--muted);
+    transform: rotate(-45deg);
+    flex-shrink: 0;
+    margin-inline-end: 2px;
+  }
+  #menu details[open] > summary::after { transform: rotate(45deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    #menu summary::after { transition: transform 0.18s ease; }
+    #menu details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+      transition: block-size 0.22s ease, content-visibility 0.22s allow-discrete;
+    }
+    #menu details:not([open])::details-content { block-size: 0; }
+  }
+
+  .sec { padding: 0 16px 14px; }
+  .sec p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  .sec-note { margin-block-start: 10px; }
+
+  .nine {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--crit) 11%, transparent);
+    border-inline-start: 4px solid var(--crit);
+    margin-block-end: 10px;
+  }
+  .nine a {
+    font: 700 22px var(--display);
+    color: var(--crit);
+    text-decoration: none;
+  }
+  .nine a:hover { text-decoration: underline; }
+
+  .fac {
+    display: block;
+    inline-size: 100%;
+    text-align: start;
+    background: none;
+    border: 0;
+    padding: 8px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .fac:not(:first-of-type) { border-block-start: 1px solid var(--line); border-start-start-radius: 0; border-start-end-radius: 0; }
+  .fac:hover { background: color-mix(in oklab, var(--river) 9%, transparent); }
+  .fac .n { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .fac .a, .fac .p { color: var(--muted); font-size: 13px; }
+  .fac .p { font-family: var(--mono); color: var(--ink); }
+
+  .tag {
+    font: 500 10px var(--mono);
+    letter-spacing: 0.04em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #fff;
+    background: var(--muted);
+    flex: none;
+  }
+  .tag.police { background: #2b4c9b; }
+  .tag.fire, .tag.ems { background: #b3261e; }
+  .tag.hospital { background: #0b7a55; }
+  .tag.gov { background: #526068; }
+  .tag.ferry { background: #235c75; }
+  .tag.aid { background: #7a5c2e; }
+
+  .ctrl-group { margin-block-end: 12px; }
+  .ctrl-group:last-child { margin-block-end: 0; }
+  .ctrl-label {
+    display: block;
+    font: 500 11px var(--mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-block-end: 6px;
+  }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 99px;
+    padding: 4px 10px;
+    min-block-size: 28px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--river); }
+  .chip[aria-pressed="true"] {
+    background: var(--river);
+    border-color: var(--river);
+    color: #fff;
+    font-weight: 500;
+  }
+  :root[data-sky="night"] .chip[aria-pressed="true"] { color: #10161c; }
+
+  .layer-list { display: flex; flex-direction: column; gap: 6px; }
+  .layer-opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 26px;
+    cursor: pointer;
+    font-size: 13.5px;
+  }
+  .layer-opt input { inline-size: 16px; block-size: 16px; margin: 0; cursor: pointer; }
+
+  .feed {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 7px 0;
+  }
+  .feed:not(:first-of-type) { border-block-start: 1px solid var(--line); }
+  .feed .d { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+
+  .pill {
+    font: 500 11px var(--mono);
+    padding: 1px 7px;
+    border-radius: 99px;
+    border: 1px solid currentColor;
+    white-space: nowrap;
+    align-self: start;
+  }
+  .pill.live { color: var(--ok); }
+  .pill.wait { color: var(--muted); }
+  .pill.err { color: var(--crit); }
+  .pill.off { color: var(--warn); }
+
+  .relay-form {
+    margin-block-start: 10px;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .relay-row { display: flex; gap: 6px; }
+  .relay-row input {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 5px 8px;
+    min-block-size: 32px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper-soft);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .kv {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 0;
+  }
+  .kv dt { color: var(--muted); font-size: 13px; }
+  .kv dd { margin: 0; font-variant-numeric: tabular-nums; font-size: 13.5px; overflow-wrap: anywhere; }
+
+  .btn {
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 7px;
+    padding: 6px 11px;
+    min-block-size: 32px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--river);
+    background: color-mix(in oklab, var(--river) 10%, transparent);
+  }
+  .btn.active {
+    background: var(--river);
+    border-color: var(--river);
+    color: #fff;
+  }
+  :root[data-sky="night"] .btn.active { color: #10161c; }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-block-start: 8px; }
+
+  .read { padding: 10px 12px; border-inline-start: 4px solid var(--line); }
+  .read h2 {
+    font: 500 11px var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 4px;
+  }
+  .read .big { font: 700 20px/1.15 var(--display); font-variant-numeric: tabular-nums; }
+  .read .sub { color: var(--muted); font-size: 12.5px; margin-block-start: 2px; }
+  .read.crit { border-inline-start-color: var(--crit); }
+  .read.warn { border-inline-start-color: var(--warn); }
+  .read.ok { border-inline-start-color: var(--ok); }
+
+  #alerts .al { margin-block-start: 6px; }
+  #alerts .al b { display: block; }
+
+  .gauge {
+    block-size: 7px;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--river) 18%, transparent);
+    margin: 7px 0 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  .gauge i {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 0;
+    border-radius: 4px;
+    background: var(--river);
+  }
+  .tide-chart {
+    display: block;
+    inline-size: 100%;
+    block-size: 46px;
+    margin: 6px 0 2px;
+  }
+  .tide-chart[hidden] { display: none; }
+
+  #detail h3 { font: 700 17px/1.2 var(--display); margin: 0 32px 3px 0; }
+  #detail .sub { color: var(--muted); margin-block-end: 8px; font-size: 13px; }
+  #detail .x {
+    position: absolute;
+    inset-inline-end: 8px;
+    inset-block-start: 8px;
+    border: 0;
+    background: none;
+    inline-size: 28px;
+    block-size: 28px;
+    border-radius: 6px;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  #detail .x:hover { background: color-mix(in oklab, var(--ink) 10%, transparent); color: var(--ink); }
+  #detail .detail-actions { margin-block-start: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #detail .links { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  #detail .src { margin-block-start: 8px; font-size: 12px; color: var(--muted); }
+
+  #welcome {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: grid;
+    place-content: center;
+    gap: 8px;
+    text-align: center;
+    background: #dfe5e8;
+    color: #324048;
+    transition: opacity 0.5s ease;
+  }
+  #welcome b { font: 700 24px var(--display); }
+  #welcome.gone { opacity: 0; pointer-events: none; }
+
+  #tvbar {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 5;
+    padding: 10px 16px;
+    display: none;
+    gap: 18px;
+    align-items: baseline;
+    background: color-mix(in oklab, var(--paper) 90%, transparent);
+    border-block-start: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  #tvbar b { font: 700 18px var(--display); }
+  #tvbar button { margin-inline-start: auto; }
+  body.tv #left, body.tv #right, body.tv #detail { display: none; }
+  body.tv #tvbar { display: flex; flex-wrap: wrap; }
+
+  #toast {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: 14px;
+    transform: translateX(-50%);
+    z-index: 8;
+    padding: 7px 14px;
+    border-radius: 99px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow);
+  }
+  #toast[hidden] { display: none; }
+
+  .mk {
+    font: 600 10.5px var(--mono);
+    letter-spacing: 0.03em;
+    color: #fff;
+    padding: 3px 7px;
+    min-block-size: 24px;
+    border-radius: 5px;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mk.police { background: #2b4c9b; }
+  .mk.fire { background: #b3261e; }
+  .mk.hospital { background: #0b7a55; }
+  .mk.gov { background: #526068; }
+  .mk.ferry { background: #235c75; }
+  .mk.aid { background: #7a5c2e; }
+  .mk.is-hidden { display: none; }
+
+  .maplibregl-ctrl-attrib { font-size: 11px; }
+
+  @media (pointer: coarse) {
+    .icon-btn, .chip, .btn { min-block-size: 36px; }
+    .mk { min-block-size: 28px; padding: 4px 8px; }
+  }
+
+  @media (max-width: 780px) {
+    #left { inline-size: calc(100% - 24px); max-block-size: calc(100dvh - 165px); }
+    #right {
+      inset-block-start: auto;
+      inset-block-end: 12px;
+      inset-inline: 12px;
+      inline-size: auto;
+      max-block-size: none;
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x proximity;
+      padding-block-end: 2px;
+    }
+    #right .read { min-inline-size: 175px; max-inline-size: 220px; flex-shrink: 0; scroll-snap-align: start; }
+    #toggle { display: inline-flex; align-items: center; }
+    body.min #menu, body.min #intro p, body.min #intro search { display: none; }
+    #detail { inset-block-end: 158px; }
+    .maplibregl-ctrl-bottom-right { bottom: 168px; }
+  }
+
+  @media (forced-colors: active) {
+    .card, .btn, .icon-btn, .chip, .mk, .pill { border: 2px solid CanvasText; box-shadow: none; }
+    .read { border-inline-start: 4px solid Highlight; }
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Override unlayered maplibre-gl.css (.maplibregl-map { position: relative }) */
+#map.maplibregl-map {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+</style>
+</head>
+<body>
+<main id="map-wrap">
+  <div id="map" role="application" aria-label="Interactive 3D map of Edgewater, New Jersey"></div>
+</main>
+
+<div id="welcome" role="status">
+  <b>Welcome to Tiny Edgewater</b>
+  <span id="welcomeMsg">Loading the borough from OpenStreetMap…</span>
+</div>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="live-polite" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+<aside id="left" aria-label="Borough guide and controls">
+  <header id="intro" class="card">
+    <div class="intro-head">
+      <h1>Tiny Edgewater</h1>
+      <div class="intro-actions">
+        <button id="shareBtn" class="icon-btn" type="button" title="Copy a shareable link to this exact map view">Share</button>
+        <button id="resetBtn" class="icon-btn" type="button" title="Return to default Edgewater overview">Reset</button>
+        <button id="toggle" class="icon-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+      </div>
+    </div>
+    <p>A small live 3D model of Edgewater, New Jersey. Aircraft, buses, weather, the Hudson tide, and emergency alerts are real and current. Nothing here is simulated.</p>
+    <search>
+      <label class="visually-hidden" for="search">Search places, flights, and buses</label>
+      <input id="search" type="search" placeholder="Search places, flights, buses" autocomplete="off">
+      <ul id="results" role="list"></ul>
+    </search>
+  </header>
+
+  <nav id="menu" class="card" aria-label="Information sections">
+    <details open>
+      <summary>Emergency services</summary>
+      <div class="sec">
+        <div class="nine"><a href="tel:911">911</a><span>Police, fire or ambulance emergency</span></div>
+        <div id="facList"></div>
+        <p class="sec-note">Emergency notices for residents go out through Smart911. <a href="https://www.smart911.com" target="_blank" rel="noopener">Sign up at smart911.com</a></p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Map view &amp; layers</summary>
+      <div class="sec">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Quick viewpoints</span>
+          <div class="chip-row" id="viewpoints"></div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Lighting</span>
+          <div class="chip-row" id="skyBtns" role="group" aria-label="Map lighting">
+            <button class="chip" type="button" data-sky-mode="auto" aria-pressed="true">Live sun</button>
+            <button class="chip" type="button" data-sky-mode="day" aria-pressed="false">Day</button>
+            <button class="chip" type="button" data-sky-mode="dusk" aria-pressed="false">Dusk</button>
+            <button class="chip" type="button" data-sky-mode="night" aria-pressed="false">Night</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Visible layers</span>
+          <div class="layer-list">
+            <label class="layer-opt"><input type="checkbox" data-layer="buildings3d" checked> 3D buildings</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="aircraft" checked> Aircraft &amp; flight trails</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="buses" checked> NJ Transit buses</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="facilities" checked> Emergency &amp; civic pins</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="extras" checked> Hydrants &amp; AEDs (zoom in)</label>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Live feeds</summary>
+      <div class="sec">
+        <div id="feeds"></div>
+        <div class="btn-row">
+          <button id="refreshFeeds" class="btn" type="button">Refresh now</button>
+        </div>
+        <form id="relayForm" class="relay-form">
+          <label class="ctrl-label" for="relayInput">Aircraft &amp; bus relay URL (optional)</label>
+          <div class="relay-row">
+            <input id="relayInput" type="url" placeholder="http://localhost:8787" spellcheck="false">
+            <button class="btn" type="submit">Connect</button>
+          </div>
+          <p>Run <code>node server.js</code> locally or point to a deployed Cloudflare Worker relay. Weather, alerts, tide, and map tiles work without a relay.</p>
+        </form>
+      </div>
+    </details>
+
+    <details>
+      <summary>Spotted</summary>
+      <div class="sec">
+        <p>Every aircraft type and bus route this page has actually received while open on this device.</p>
+        <div id="spotted"></div>
+        <div class="btn-row">
+          <button id="clearSpotted" class="btn" type="button">Clear the list</button>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary>TV mode</summary>
+      <div class="sec">
+        <p>Hides the panels and smoothly tours the borough, pausing at stations and any airborne aircraft in range.</p>
+        <button id="tvOn" class="btn" type="button">Start TV mode</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>Town details</summary>
+      <div class="sec">
+        <dl class="kv">
+          <dt>Borough Hall</dt><dd>55 River Road, Edgewater, NJ 07020</dd>
+          <dt>Main line</dt><dd><a href="tel:201-943-1700">201-943-1700</a></dd>
+          <dt>County</dt><dd>Bergen</dd>
+          <dt>County roads</dt><dd>River Road, Gorge Road</dd>
+          <dt>Forecast zone</dt><dd id="tdZone">NJZ104</dd>
+          <dt>Ferry</dt><dd>NY Waterway, Edgewater Landing to Port Imperial and Midtown / W. 39th Street</dd>
+          <dt>Sun</dt><dd id="tdSun">–</dd>
+          <dt>Website</dt><dd><a href="https://www.edgewaternj.org" target="_blank" rel="noopener">edgewaternj.org</a></dd>
+        </dl>
+      </div>
+    </details>
+
+    <details>
+      <summary>Attribution</summary>
+      <div class="sec">
+        <dl class="kv">
+          <dt>Map</dt><dd>OpenStreetMap contributors, tiles by OpenFreeMap</dd>
+          <dt>Aircraft</dt><dd>adsb.fi, fallback adsb.lol</dd>
+          <dt>Buses</dt><dd>NJ Transit MyBusNow</dd>
+          <dt>Weather, alerts</dt><dd>National Weather Service</dd>
+          <dt>Tide</dt><dd>NOAA CO-OPS station 8518750, The Battery</dd>
+          <dt>Contacts</dt><dd>Borough of Edgewater website, verified Dec 2026</dd>
+          <dt>Sunlight</dt><dd>Computed from the real date and time</dd>
+        </dl>
+        <p class="sec-note">Aircraft and buses are drawn only at positions the feeds reported. The page never extrapolates between reports, so they move in real steps. Ferries are not shown moving because there is no open live feed for NY Waterway boats.</p>
+        <p>Inspired by <a href="https://tinysfo.com" target="_blank" rel="noopener">Tiny SFO</a> by Eliot Hertenstein.</p>
+      </div>
+    </details>
+  </nav>
+</aside>
+
+<aside id="right" aria-label="Live readings">
+  <section id="alerts" class="card read" aria-label="Weather alerts">
+    <h2>Weather alerts</h2>
+    <div class="big">Checking…</div>
+    <div class="sub"></div>
+  </section>
+  <section id="wx" class="card read" aria-label="Weather conditions">
+    <h2>Conditions</h2>
+    <div class="big">–</div>
+    <div class="sub">Waiting for the National Weather Service</div>
+  </section>
+  <section id="tide" class="card read" aria-label="Hudson River tide">
+    <h2>Hudson tide</h2>
+    <div class="big">–</div>
+    <svg id="tideChart" class="tide-chart" viewBox="0 0 220 46" role="img" aria-label="Today's predicted Hudson River tide curve" hidden></svg>
+    <div class="gauge" hidden><i></i></div>
+    <div class="sub">Waiting for NOAA</div>
+  </section>
+  <section id="traffic" class="card read" aria-label="Live aircraft and buses">
+    <h2>In motion</h2>
+    <div class="big">–</div>
+    <div class="sub">Checking for relay</div>
+  </section>
+</aside>
+
+<aside id="detail" class="card" role="region" aria-labelledby="detailTitle" hidden>
+  <button class="x" type="button" aria-label="Close details">×</button>
+  <h3 id="detailTitle"></h3>
+  <div class="sub"></div>
+  <dl class="kv"></dl>
+  <div class="detail-actions">
+    <button id="followBtn" class="btn" type="button" hidden>Follow</button>
+    <button id="copyItemLink" class="btn" type="button">Copy link</button>
+    <div class="links"></div>
+  </div>
+  <div class="src"></div>
+</aside>
+
+<div id="tvbar" role="region" aria-label="TV mode status bar">
+  <b id="tvClock"></b>
+  <span id="tvWx"></span>
+  <span id="tvTide"></span>
+  <span id="tvMove"></span>
+  <span id="tvAlert"></span>
+  <button id="tvOff" class="btn" type="button">Exit TV mode</button>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+'use strict';
+
+const CENTER = [-73.977, 40.8235];
+const DEFAULT_VIEW = { center: CENTER, zoom: 13.7, pitch: 56, bearing: -62 };
+const HALL = [-73.9928626, 40.8039812];
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  for (const k of kids) n.append(k);
+  return n;
+};
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+const clock = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+const milesBetween = (a, b) => {
+  const R = 3958.8, r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function announce(msg) {
+  const live = $('live-polite');
+  live.textContent = '';
+  requestAnimationFrame(() => { live.textContent = msg; });
+}
+
+/* ---------- Emergency services and landmarks (real, sourced; no pin without a mapped location) ---------- */
+const FAC = [
+  { id: 'pd', kind: 'police', tag: 'PD', name: 'Edgewater Police Department', addr: '55 River Road, 1st Floor, Edgewater',
+    phones: [['Non-emergency', '201-943-2200']], ll: [-73.9926772, 40.8039247],
+    note: 'Dial 911 for emergencies.', url: 'https://www.edgewaternj.org/200/Police-Department',
+    src: 'Borough of Edgewater; location from OpenStreetMap node 9896577690' },
+  { id: 'fd', kind: 'fire', tag: 'FD', name: 'Edgewater Volunteer Fire Department', addr: 'Firehouse location as mapped in OpenStreetMap',
+    phones: [], ll: [-73.9691725, 40.842311],
+    note: 'All-volunteer. Chief for 2026: Thomas Quinton Sr. Deputy Chief: Thomas Quinton Jr. Dial 911 to report a fire.',
+    url: 'https://www.edgewaternj.org/197/Fire-Department',
+    src: 'Borough of Edgewater; location from OpenStreetMap node 2159537772' },
+  { id: 'fpb', kind: 'fire', tag: 'FIRE', name: 'Bureau of Fire Prevention', addr: '916 River Road, Floor 3, Edgewater',
+    phones: [['Office', '201-943-1700 ext. 4117']], ll: null,
+    note: 'Weekday office hours, on call 24 hours a day. Not pinned: OpenStreetMap has no point for this office.',
+    url: 'https://www.edgewaternj.org/499/Fire-Prevention-Bureau', src: 'Borough of Edgewater' },
+  { id: 'ems', kind: 'ems', tag: 'EMS', name: 'Edgewater Volunteer First Aid Squad', addr: 'P.O. Box 72, Edgewater (mailing)',
+    phones: [['Messages', '201-943-1700 ext. 7001']], ll: null,
+    note: 'Volunteer ambulance squad. Captain Kathy Frato. Dial 911 for an ambulance. Not pinned: no mapped location published.',
+    url: 'https://www.edgewaternj.org/198/First-Aid-Squad', src: 'Borough of Edgewater' },
+  { id: 'pmc', kind: 'hospital', tag: 'ER', name: 'Palisades Medical Center', addr: '7600 River Road, North Bergen',
+    phones: [['Main', '201-854-5000']], ll: [-73.9957172, 40.7941183],
+    note: 'Emergency department. In North Bergen, south of the borough.', src: 'OpenStreetMap way 458950443' },
+  { id: 'hn', kind: 'hospital', tag: 'ER', name: 'Holy Name Medical Center', addr: '718 Teaneck Road, Teaneck',
+    phones: [['Main', '201-833-3000']], ll: [-74.0100177, 40.8830046],
+    note: 'Emergency department.', src: 'OpenStreetMap way 245394269' },
+  { id: 'humc', kind: 'hospital', tag: 'ER', name: 'Hackensack University Medical Center', addr: '30 Prospect Avenue, Hackensack',
+    phones: [['Main', '551-996-2000']], ll: [-74.0553081, 40.8837197],
+    note: 'Emergency department.', src: 'OpenStreetMap way 245391851' },
+  { id: 'cp', kind: 'aid', tag: 'CLIFFSIDE', name: 'Cliffside Park Police, Fire and EMS', addr: '525 Palisade Avenue, Cliffside Park',
+    phones: [['Police', '201-945-3600'], ['Fire', '201-313-2061'], ['EMS', '201-313-2064']], ll: [-73.9883580, 40.8214857],
+    note: 'Neighboring borough on top of the Palisades.', src: 'OpenStreetMap nodes 2274572753, 2274573028, 11018270209' },
+  { id: 'hall', kind: 'gov', tag: 'HALL', name: 'Edgewater Borough Hall', addr: '55 River Road, Edgewater',
+    phones: [['Main', '201-943-1700']], ll: HALL, note: 'Municipal offices.',
+    url: 'https://www.edgewaternj.org', src: 'Borough of Edgewater; location from OpenStreetMap node 9896577689' },
+  { id: 'ferry', kind: 'ferry', tag: 'FERRY', name: 'Edgewater Landing ferry terminal', addr: 'Edgewater waterfront',
+    phones: [], ll: [-73.9696719, 40.8279124],
+    note: 'NY Waterway to Port Imperial and Midtown / W. 39th Street. Boats are not shown moving: there is no open live feed.',
+    url: 'https://www.nywaterway.com', src: 'OpenStreetMap node 1262586205, route relation 14975517' },
+];
+
+const VIEWPOINTS = [
+  { id: 'overview', label: 'Overview', ...DEFAULT_VIEW },
+  { id: 'ferry', label: 'Ferry & waterfront', center: [-73.9697, 40.8279], zoom: 15.6, pitch: 58, bearing: -52 },
+  { id: 'hall', label: 'Borough Hall / PD', center: HALL, zoom: 16.0, pitch: 54, bearing: -66 },
+  { id: 'fire', label: 'North / Firehouse', center: [-73.9692, 40.8423], zoom: 15.6, pitch: 55, bearing: -45 },
+  { id: 'hudson', label: 'Hudson corridor', center: [-73.972, 40.822], zoom: 12.6, pitch: 44, bearing: -25 },
+];
+
+/* ---------- Sun position (real solar elevation & azimuth for Edgewater) ---------- */
+function sunPos(date, lat, lng) {
+  const rad = Math.PI / 180, d = date / 864e5 - 0.5 + 2440588 - 2451545;
+  const M = rad * (357.5291 + 0.98560028 * d);
+  const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const L = M + C + rad * 102.9372 + Math.PI, e = rad * 23.4397;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.sin(L) * Math.cos(e), Math.cos(L));
+  const phi = rad * lat, H = rad * (280.16 + 360.9856235 * d) + rad * lng - ra;
+  return {
+    alt: Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / rad,
+    az: ((Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) / rad + 180) % 360 + 360) % 360,
+  };
+}
+const skyFor = (alt) => (alt > 6 ? 'day' : alt > -6 ? 'dusk' : 'night');
+
+/* ---------- Map style: OpenMapTiles schema served by OpenFreeMap ---------- */
+const PAL = {
+  day: {
+    land: '#e8e4d8', green: '#c7d5b1', water: '#8fb0bd', road: '#ffffff', casing: '#cdc6b4', path: '#b9b19c',
+    bldgLow: '#f6f3ec', bldgMid: '#ebe5d8', bldgTall: '#dfd6c5',
+    pier: '#d8d2c2', text: '#343e45', halo: '#fffdf7', wtext: '#28586e', ferry: '#366f8a', bound: '#c9541b',
+  },
+  dusk: {
+    land: '#cfc2b8', green: '#a6b097', water: '#6b899f', road: '#f1e7dc', casing: '#a3968c', path: '#93877c',
+    bldgLow: '#e6d3c2', bldgMid: '#dabfa9', bldgTall: '#cca78e',
+    pier: '#b9aca0', text: '#2a3036', halo: '#efe3d8', wtext: '#e9eef2', ferry: '#dbe6ee', bound: '#b0481a',
+  },
+  night: {
+    land: '#1c2128', green: '#1d2a26', water: '#0e1822', road: '#3b434e', casing: '#12171d', path: '#2e3640',
+    bldgLow: '#2b333e', bldgMid: '#34404f', bldgTall: '#425266',
+    pier: '#262d36', text: '#c2ccd6', halo: '#0d1117', wtext: '#6f9bb3', ferry: '#4f7f99', bound: '#ff8a4c',
+  },
+};
+
+const THEMED = [];
+function bldgColorExpr(s) {
+  const p = PAL[s];
+  return ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 6, p.bldgLow, 22, p.bldgMid, 60, p.bldgTall];
+}
+
+function buildStyle(s) {
+  THEMED.length = 0;
+  const T = (layer, prop, key) => { THEMED.push([layer, prop, key]); return PAL[s][key]; };
+  const roadClasses = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'];
+  const roadFilter = ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], roadClasses, true, false]];
+  const width = (k) => [
+    'interpolate', ['exponential', 1.6], ['zoom'],
+    12, ['*', k, ['match', ['get', 'class'], ['motorway', 'trunk'], 1.8, 'primary', 1.5, ['secondary', 'tertiary'], 1, 'minor', 0.5, 0.3]],
+    18, ['*', k, ['match', ['get', 'class'], ['motorway', 'trunk'], 26, 'primary', 22, ['secondary', 'tertiary'], 16, 'minor', 10, 5]],
+  ];
+  const font = ['Noto Sans Regular'], bold = ['Noto Sans Bold'];
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+    layers: [
+      { id: 'land', type: 'background', paint: { 'background-color': T('land', 'background-color', 'land') } },
+      { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass'], true, false], paint: { 'fill-color': T('landcover', 'fill-color', 'green'), 'fill-opacity': 0.8 } },
+      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': T('park', 'fill-color', 'green') } },
+      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': T('water', 'fill-color', 'water') } },
+      { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', paint: { 'line-color': T('waterway', 'line-color', 'water'), 'line-width': 1.5 } },
+      { id: 'pier-area', type: 'fill', source: 'omt', 'source-layer': 'transportation', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'class'], 'pier']], paint: { 'fill-color': T('pier-area', 'fill-color', 'pier') } },
+      { id: 'pier-line', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'class'], 'pier']], paint: { 'line-color': T('pier-line', 'line-color', 'pier'), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 10] } },
+      { id: 'ferry', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'ferry'], paint: { 'line-color': T('ferry', 'line-color', 'ferry'), 'line-width': 1.4, 'line-dasharray': [3, 3] } },
+      { id: 'path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 14, filter: ['match', ['get', 'class'], ['path', 'track'], true, false], paint: { 'line-color': T('path', 'line-color', 'path'), 'line-width': 1, 'line-dasharray': [2, 2] } },
+      { id: 'road-casing', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('road-casing', 'line-color', 'casing'), 'line-width': width(1.35) } },
+      { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('road', 'line-color', 'road'), 'line-width': width(1) } },
+      { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': T('rail', 'line-color', 'casing'), 'line-width': 1.2 } },
+      { id: 'boundary', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['all', ['>=', ['get', 'admin_level'], 6], ['<=', ['get', 'admin_level'], 8]], paint: { 'line-color': T('boundary', 'line-color', 'bound'), 'line-width': 1.3, 'line-dasharray': [1, 3], 'line-opacity': 0.85 } },
+      {
+        id: 'buildings',
+        type: 'fill-extrusion',
+        source: 'omt',
+        'source-layer': 'building',
+        minzoom: 12,
+        paint: {
+          'fill-extrusion-color': bldgColorExpr(s),
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': 0.96,
+        },
+      },
+      { id: 'road-name', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 14, layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 11 },
+        paint: { 'text-color': T('road-name', 'text-color', 'text'), 'text-halo-color': T('road-name', 'text-halo-color', 'halo'), 'text-halo-width': 1.4 } },
+      { id: 'water-name', type: 'symbol', source: 'omt', 'source-layer': 'water_name', layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-letter-spacing': 0.2 },
+        paint: { 'text-color': T('water-name', 'text-color', 'wtext') } },
+      { id: 'place', type: 'symbol', source: 'omt', 'source-layer': 'place', filter: ['match', ['get', 'class'], ['city', 'town', 'village', 'suburb', 'neighbourhood'], true, false],
+        layout: { 'text-field': ['get', 'name'], 'text-font': bold, 'text-size': ['match', ['get', 'class'], ['city', 'town'], 15, 12], 'text-transform': 'uppercase', 'text-letter-spacing': 0.08 },
+        paint: { 'text-color': T('place', 'text-color', 'text'), 'text-halo-color': T('place', 'text-halo-color', 'halo'), 'text-halo-width': 1.6 } },
+    ],
+  };
+}
+
+/* ---------- Feed bookkeeping & relay discovery ---------- */
+const FEEDS = {
+  map:      { name: 'Map tiles', d: 'OpenStreetMap via OpenFreeMap' },
+  aircraft: { name: 'Aircraft', d: 'ADS-B within 5 nautical miles, every 5 seconds', relay: true },
+  buses:    { name: 'NJ Transit buses', d: 'MyBusNow vehicle positions, every 15 seconds', relay: true },
+  wx:       { name: 'Conditions', d: 'Nearest National Weather Service station' },
+  alerts:   { name: 'Weather alerts', d: 'Active NWS alerts for Edgewater' },
+  tide:     { name: 'Hudson tide', d: 'NOAA gauge at The Battery, about 9 miles downriver' },
+  extras:   { name: 'Mapped safety equipment', d: 'Hydrants, defibrillators and similar from OpenStreetMap' },
+};
+for (const k in FEEDS) Object.assign(FEEDS[k], { state: 'wait', label: 'waiting', at: null, extra: '' });
+
+const STATE_GLYPH = { live: '● ', wait: '○ ', err: '▲ ', off: '◇ ' };
+function feed(key, state, label, extra) {
+  Object.assign(FEEDS[key], { state, label, extra: extra || '', at: state === 'live' ? Date.now() : FEEDS[key].at });
+  const box = $('feeds');
+  box.textContent = '';
+  for (const k in FEEDS) {
+    const f = FEEDS[k];
+    box.append(
+      el('div', { className: 'feed' },
+        el('b', { textContent: f.name }),
+        el('span', { className: 'pill ' + f.state, textContent: (STATE_GLYPH[f.state] || '') + f.label }),
+        el('div', { className: 'd', textContent: f.d + (f.at ? '. Last update ' + clock(f.at) : '') + (f.extra ? '. ' + f.extra : '') })
+      )
+    );
+  }
+}
+
+async function getJSON(url, opts = {}, ms = 15000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { ...opts, signal: ctl.signal });
+    if (!r.ok) {
+      let m = 'HTTP ' + r.status;
+      try { m = (await r.json()).error || m; } catch (e) {}
+      throw new Error(m);
+    }
+    return await r.json();
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'timed out' : e.message);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+const RELAY_STORAGE_KEY = 'tinyEdgewater.relayUrl.v1';
+function sanitizeRelayUrl(raw) {
+  if (!raw) return '';
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.origin + u.pathname.replace(/\/+$/, '');
+  } catch (e) {
+    return '';
+  }
+}
+
+const queryRelay = sanitizeRelayUrl(new URLSearchParams(location.search).get('relay') || '');
+if (queryRelay) {
+  try { localStorage.setItem(RELAY_STORAGE_KEY, queryRelay); } catch (e) {}
+}
+let customRelay = queryRelay;
+if (!customRelay) {
+  try { customRelay = sanitizeRelayUrl(localStorage.getItem(RELAY_STORAGE_KEY) || ''); } catch (e) {}
+}
+$('relayInput').value = customRelay;
+
+let relayBase = null;
+async function findRelay() {
+  const bases = [];
+  if (customRelay) bases.push(customRelay);
+  if (location.protocol.startsWith('http') && !/github\.io$/i.test(location.hostname)) bases.push('');
+  if (!bases.includes('http://localhost:8787')) bases.push('http://localhost:8787');
+  for (const b of bases) {
+    try {
+      const j = await getJSON(b + '/api/health', {}, 3000);
+      if (j && j.ok) {
+        relayBase = b;
+        return true;
+      }
+    } catch (e) {}
+  }
+  relayBase = null;
+  return false;
+}
+
+/* ---------- Map, icons, layers & sky ---------- */
+let sky = 'day', skyMode = 'auto', map, selected = null, followSelected = false, lastFocus = null;
+const facilityMarkers = [];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function icon(draw, size = 44) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  x.translate(size / 2, size / 2);
+  draw(x);
+  return x.getImageData(0, 0, size, size);
+}
+function planeIcon(fill) {
+  return icon((x) => {
+    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(0, -18); x.lineTo(3, -8); x.lineTo(18, 3); x.lineTo(18, 7); x.lineTo(3, 3);
+    x.lineTo(2, 12); x.lineTo(7, 16); x.lineTo(7, 18); x.lineTo(0, 16);
+    x.lineTo(-7, 18); x.lineTo(-7, 16); x.lineTo(-2, 12); x.lineTo(-3, 3);
+    x.lineTo(-18, 7); x.lineTo(-18, 3); x.lineTo(-3, -8); x.closePath();
+    x.stroke(); x.fill();
+  });
+}
+function heliIcon(fill) {
+  return icon((x) => {
+    x.strokeStyle = '#fff'; x.lineWidth = 5;
+    x.beginPath(); x.moveTo(-15, -15); x.lineTo(15, 15); x.moveTo(15, -15); x.lineTo(-15, 15); x.stroke();
+    x.strokeStyle = fill; x.lineWidth = 2.5; x.stroke();
+    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2;
+    x.beginPath(); x.ellipse(0, -2, 5, 9, 0, 0, Math.PI * 2); x.stroke(); x.fill();
+    x.fillRect(-1.5, 6, 3, 13);
+  });
+}
+
+function parseHashState() {
+  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const view = params.get('view');
+  let cam = null;
+  if (view) {
+    const parts = view.split(',').map(Number);
+    if (parts.length >= 3 && parts.every(Number.isFinite)) {
+      cam = {
+        center: [parts[1], parts[0]],
+        zoom: Math.max(11.5, Math.min(18.5, parts[2])),
+        pitch: parts[3] != null ? Math.max(0, Math.min(75, parts[3])) : DEFAULT_VIEW.pitch,
+        bearing: parts[4] != null ? parts[4] : DEFAULT_VIEW.bearing,
+      };
+    }
+  }
+  return {
+    cam,
+    place: params.get('place') || '',
+    sky: params.get('sky') || '',
+    tv: params.get('tv') === '1',
+  };
+}
+
+function buildShareUrl(extraParams = {}) {
+  const u = new URL(location.href);
+  if (customRelay) u.searchParams.set('relay', customRelay);
+  else u.searchParams.delete('relay');
+  const h = new URLSearchParams();
+  if (map) {
+    const c = map.getCenter();
+    h.set('view', [c.lat.toFixed(5), c.lng.toFixed(5), map.getZoom().toFixed(2), Math.round(map.getPitch()), Math.round(map.getBearing())].join(','));
+  }
+  if (skyMode !== 'auto') h.set('sky', skyMode);
+  for (const [k, v] of Object.entries(extraParams)) {
+    if (v) h.set(k, v);
+  }
+  u.hash = h.toString();
+  return u.toString();
+}
+
+async function copyShareLink(extraParams = {}, label = 'View link copied to clipboard') {
+  const url = buildShareUrl(extraParams);
+  history.replaceState(null, '', url);
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(label);
+    announce(label);
+  } catch (e) {
+    prompt('Copy this shareable link:', url);
+  }
+}
+
+function initMap() {
+  const initial = parseHashState();
+  if (['auto', 'day', 'dusk', 'night'].includes(initial.sky)) skyMode = initial.sky;
+  const s = sunPos(Date.now(), CENTER[1], CENTER[0]);
+  sky = skyMode === 'auto' ? skyFor(s.alt) : skyMode;
+  document.documentElement.dataset.sky = sky;
+  updateSkyButtons();
+
+  const cam = initial.cam || DEFAULT_VIEW;
+  map = new maplibregl.Map({
+    container: 'map',
+    style: buildStyle(sky),
+    center: cam.center,
+    zoom: cam.zoom,
+    pitch: cam.pitch,
+    bearing: cam.bearing,
+    minZoom: 11.5,
+    maxZoom: 18.5,
+    maxBounds: [[-74.12, 40.72], [-73.84, 40.93]],
+    attributionControl: false,
+  });
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' }), 'bottom-right');
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+
+  map.on('dragstart', () => {
+    if (followSelected) {
+      followSelected = false;
+      updateFollowButton();
+    }
+  });
+  map.on('error', (e) => {
+    const m = (e.error && e.error.message) || 'unknown error';
+    if (!map.loaded()) feed('map', 'err', 'error', m);
+    console.warn('map error:', m);
+  });
+
+  map.on('load', () => {
+    feed('map', 'live', 'live');
+    $('welcome').classList.add('gone');
+    map.addImage('plane', planeIcon('#1f2a30'), { pixelRatio: 2 });
+    map.addImage('plane-night', planeIcon('#e6ebee'), { pixelRatio: 2 });
+    map.addImage('plane-em', planeIcon('#d7261e'), { pixelRatio: 2 });
+    map.addImage('heli', heliIcon('#6a2d91'), { pixelRatio: 2 });
+    map.addImage('heli-night', heliIcon('#c58af9'), { pixelRatio: 2 });
+    map.addImage('heli-em', heliIcon('#d7261e'), { pixelRatio: 2 });
+
+    const empty = { type: 'FeatureCollection', features: [] };
+    for (const id of ['extras', 'trails', 'buses', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+
+    map.addLayer({
+      id: 'extras',
+      type: 'circle',
+      source: 'extras',
+      minzoom: 14,
+      paint: {
+        'circle-radius': 3.8,
+        'circle-stroke-width': 1.2,
+        'circle-stroke-color': '#fff',
+        'circle-color': ['match', ['get', 'kind'], 'fire_hydrant', '#d7261e', 'defibrillator', '#0b7a55', '#7a5c2e'],
+      },
+    });
+    map.addLayer({
+      id: 'trails',
+      type: 'line',
+      source: 'trails',
+      paint: { 'line-color': ['get', 'color'], 'line-width': 1.7, 'line-opacity': 0.58, 'line-dasharray': [1, 2] },
+    });
+    map.addLayer({
+      id: 'buses',
+      type: 'circle',
+      source: 'buses',
+      paint: { 'circle-radius': 9.5, 'circle-color': '#0f5fa8', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' },
+    });
+    map.addLayer({
+      id: 'bus-label',
+      type: 'symbol',
+      source: 'buses',
+      layout: { 'text-field': ['get', 'route'], 'text-font': ['Noto Sans Bold'], 'text-size': 9.5, 'text-allow-overlap': true },
+      paint: { 'text-color': '#fff' },
+    });
+    map.addLayer({
+      id: 'aircraft',
+      type: 'symbol',
+      source: 'aircraft',
+      layout: {
+        'icon-image': ['get', 'icon'],
+        'icon-rotate': ['get', 'track'],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-size': ['case', ['boolean', ['get', 'ground'], false], 0.72, 1],
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 11,
+        'text-offset': [0, 1.5],
+        'text-anchor': 'top',
+        'text-optional': true,
+      },
+      paint: { 'text-color': PAL[sky].text, 'text-halo-color': PAL[sky].halo, 'text-halo-width': 1.6 },
+    });
+    THEMED.push(['aircraft', 'text-color', 'text'], ['aircraft', 'text-halo-color', 'halo']);
+
+    for (const f of FAC) {
+      if (!f.ll) continue;
+      const m = el('button', { className: 'mk ' + f.kind, type: 'button', textContent: f.tag });
+      m.setAttribute('aria-label', f.name);
+      m.addEventListener('click', (e) => {
+        e.stopPropagation();
+        lastFocus = m;
+        selectFacility(f, false);
+      });
+      new maplibregl.Marker({ element: m, anchor: 'bottom' }).setLngLat(f.ll).addTo(map);
+      facilityMarkers.push(m);
+    }
+
+    map.on('click', 'aircraft', (e) => selectAircraft(e.features[0].properties.hex));
+    map.on('click', 'buses', (e) => selectBus(e.features[0].properties.id));
+    map.on('click', 'extras', (e) => {
+      const p = e.features[0].properties;
+      show({
+        kind: 'extra',
+        title: p.title,
+        sub: 'Mapped in OpenStreetMap',
+        rows: JSON.parse(p.rows),
+        src: 'OpenStreetMap node ' + p.osm,
+      });
+    });
+    for (const l of ['aircraft', 'buses', 'extras']) {
+      map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
+    }
+
+    applySky(true);
+    startFeeds();
+
+    if (initial.place) {
+      const f = FAC.find((x) => x.id === initial.place);
+      if (f) selectFacility(f, !initial.cam);
+    }
+    if (initial.tv) tv(true);
+  });
+}
+
+function updateSkyButtons() {
+  for (const btn of $('skyBtns').querySelectorAll('button[data-sky-mode]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.skyMode === skyMode));
+  }
+}
+
+function applySky(force) {
+  const s = sunPos(Date.now(), CENTER[1], CENTER[0]);
+  const liveSky = skyFor(s.alt);
+  const next = skyMode === 'auto' ? liveSky : skyMode;
+  $('tdSun').textContent = (s.alt > 0 ? 'Up, ' : 'Down, ') + fmt(Math.abs(s.alt)) + '° ' + (s.alt > 0 ? 'above' : 'below') + ' the horizon, bearing ' + fmt(s.az) + '°' + (skyMode !== 'auto' ? ' (map preview: ' + skyMode + ')' : '');
+  if (!map || !map.isStyleLoaded()) return;
+
+  const lightAlt = next === 'night' ? 80 : next === 'dusk' ? 78 : Math.max(10, Math.min(82, 90 - Math.max(8, s.alt)));
+  map.setLight({
+    anchor: 'map',
+    position: [1.5, s.az, lightAlt],
+    intensity: next === 'night' ? 0.16 : next === 'dusk' ? 0.32 : 0.46,
+    color: next === 'dusk' ? '#ffd5a8' : '#ffffff',
+  });
+
+  if (next === sky && !force) return;
+  sky = next;
+  document.documentElement.dataset.sky = sky;
+  document.body.style.background = PAL[sky].water;
+  $('map').style.background = PAL[sky].land;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = PAL[sky].water;
+
+  for (const [layer, prop, key] of THEMED) {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, prop, PAL[sky][key]);
+  }
+  if (map.getLayer('buildings')) {
+    map.setPaintProperty('buildings', 'fill-extrusion-color', bldgColorExpr(sky));
+  }
+  redrawAircraftLayer();
+}
+
+/* ---------- Detail card ---------- */
+function updateFollowButton() {
+  const btn = $('followBtn');
+  const canFollow = Boolean(selected && (selected.kind === 'ac' || selected.kind === 'bus'));
+  btn.hidden = !canFollow;
+  btn.classList.toggle('active', followSelected);
+  btn.setAttribute('aria-pressed', String(followSelected));
+  btn.textContent = followSelected ? 'Following' : 'Follow';
+}
+
+function renderRowValue(v) {
+  if (typeof v === 'string' && /^\d{3}-\d{3}-\d{4}(?:\s+ext\.\s*\d+)?$/.test(v.trim())) {
+    const digits = v.split('ext')[0].replace(/[^\d+]/g, '');
+    return el('a', { href: 'tel:' + digits, textContent: v });
+  }
+  return document.createTextNode(String(v));
+}
+
+function show(d) {
+  const box = $('detail');
+  const wasSame = selected && d.kind === selected.kind && (d.id || d.hex) === (selected.id || selected.hex);
+  if (!wasSame) followSelected = false;
+  box.hidden = false;
+  selected = d;
+  $('detailTitle').textContent = d.title;
+  box.querySelector('.sub').textContent = d.sub || '';
+  const dl = box.querySelector('dl');
+  dl.textContent = '';
+  for (const [k, v] of d.rows || []) {
+    if (v !== '' && v != null) dl.append(el('dt', { textContent: k }), el('dd', {}, renderRowValue(v)));
+  }
+  const links = box.querySelector('.links');
+  links.textContent = '';
+  for (const [label, href] of d.links || []) {
+    if (/^https:\/\//.test(href)) {
+      links.append(el('a', { textContent: label, href, target: '_blank', rel: 'noopener' }));
+    }
+  }
+  box.querySelector('.src').textContent = d.src ? 'Source: ' + d.src : '';
+  updateFollowButton();
+}
+
+function closeDetail() {
+  $('detail').hidden = true;
+  selected = null;
+  followSelected = false;
+  if (lastFocus && typeof lastFocus.focus === 'function') {
+    lastFocus.focus();
+    lastFocus = null;
+  }
+}
+
+$('detail').querySelector('.x').addEventListener('click', closeDetail);
+$('followBtn').addEventListener('click', () => {
+  followSelected = !followSelected;
+  updateFollowButton();
+  if (followSelected && selected) {
+    if (selected.kind === 'ac' && planes.has(selected.hex)) {
+      const a = planes.get(selected.hex).a;
+      go([a.lon, a.lat], Math.max(map.getZoom(), 13.8));
+    } else if (selected.kind === 'bus') {
+      const b = busList.find((x) => x.id === String(selected.id));
+      if (b) go([b.lon, b.lat], Math.max(map.getZoom(), 15));
+    }
+  }
+});
+$('copyItemLink').addEventListener('click', () => {
+  const extra = selected && selected.kind === 'fac' ? { place: selected.id } : {};
+  copyShareLink(extra, 'Shareable link copied to clipboard');
+});
+
+function go(ll, zoom, opts = {}) {
+  if (!map || !ll) return;
+  const o = {
+    center: ll,
+    zoom: opts.exactZoom ? zoom : Math.max(map.getZoom(), zoom || 15.5),
+    ...(opts.pitch != null ? { pitch: opts.pitch } : {}),
+    ...(opts.bearing != null ? { bearing: opts.bearing } : {}),
+  };
+  reduced ? map.jumpTo(o) : map.flyTo({ ...o, duration: opts.duration || 1200 });
+}
+
+function selectFacility(f, move = true) {
+  const rows = [['Address', f.addr], ...f.phones];
+  if (f.ll && f.id !== 'hall') rows.push(['From Borough Hall', fmt(milesBetween(HALL, f.ll), 1) + ' mi in a straight line']);
+  const links = [];
+  if (f.url) links.push(['Official page', f.url]);
+  if (f.ll) links.push(['Open in OpenStreetMap', `https://www.openstreetmap.org/?mlat=${f.ll[1]}&mlon=${f.ll[0]}#map=17/${f.ll[1]}/${f.ll[0]}`]);
+  show({ kind: 'fac', id: f.id, title: f.name, sub: f.note, rows, links, src: f.src });
+  if (move) go(f.ll);
+}
+
+/* ---------- Aircraft (relay -> adsb.fi / adsb.lol) ---------- */
+const planes = new Map(); // hex -> { a, fixes: [[lon,lat]...], at }
+const isHeli = (a) => a.category === 'A7';
+const isEmerg = (a) => (a.emergency && a.emergency !== 'none') || ['7500', '7600', '7700'].includes(a.squawk);
+const altText = (a) => (a.alt_baro === 'ground' ? 'on the ground' : a.alt_baro != null ? fmt(a.alt_baro) + ' ft' : 'altitude not reported');
+const trendArrow = (rate) => (rate == null ? '' : rate >= 250 ? ' ▲' : rate <= -250 ? ' ▼' : '');
+
+function redrawAircraftLayer() {
+  if (!map || !map.getSource('aircraft')) return;
+  const pts = [], lines = [];
+  const nightSuffix = sky === 'night' ? '-night' : '';
+  for (const [hex, p] of planes) {
+    const a = p.a, em = isEmerg(a), h = isHeli(a);
+    const iconName = em ? (h ? 'heli-em' : 'plane-em') : (h ? 'heli' : 'plane') + nightSuffix;
+    const altLine = a.alt_baro === 'ground' || a.alt_baro == null ? '' : '\n' + fmt(a.alt_baro) + ' ft' + trendArrow(a.baro_rate);
+    pts.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
+      properties: {
+        hex,
+        icon: iconName,
+        track: h ? 0 : (a.track ?? a.true_heading ?? 0),
+        ground: a.alt_baro === 'ground',
+        label: ((a.flight || a.r || hex).trim()) + altLine,
+      },
+    });
+    if (p.fixes.length > 1) {
+      lines.push({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: p.fixes },
+        properties: { color: em ? '#d7261e' : h ? (sky === 'night' ? '#c58af9' : '#6a2d91') : (sky === 'night' ? '#9ecae1' : '#1f2a30') },
+      });
+    }
+  }
+  map.getSource('aircraft').setData({ type: 'FeatureCollection', features: pts });
+  map.getSource('trails').setData({ type: 'FeatureCollection', features: lines });
+}
+
+async function pollAircraft() {
+  if (relayBase === null) return;
+  try {
+    const j = await getJSON(relayBase + '/api/aircraft', {}, 12000), now = Date.now();
+    for (const a of j.ac) {
+      if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || (a.seen_pos != null && a.seen_pos > 60)) continue;
+      const p = planes.get(a.hex) || { fixes: [] };
+      const last = p.fixes[p.fixes.length - 1];
+      if (!last || last[0] !== a.lon || last[1] !== a.lat) {
+        p.fixes.push([a.lon, a.lat]);
+        if (p.fixes.length > 40) p.fixes.shift();
+      }
+      p.a = a; p.at = now;
+      planes.set(a.hex, p);
+      spot('aircraft', a.t || 'Unknown type', a.hex, [a.desc, a.r].filter(Boolean).join(' · ') || a.hex);
+    }
+    for (const [hex, p] of planes) if (now - p.at > 30000) planes.delete(hex);
+    redrawAircraftLayer();
+    feed('aircraft', 'live', 'live', planes.size + ' in range, from ' + j.source);
+    if (selected && selected.kind === 'ac') {
+      if (planes.has(selected.hex)) {
+        selectAircraft(selected.hex, !followSelected);
+      } else {
+        $('detail').querySelector('.sub').textContent = 'Left the 5 nm range (last update ' + clock(now) + ')';
+        followSelected = false;
+        updateFollowButton();
+      }
+    }
+  } catch (e) {
+    feed('aircraft', 'err', 'error', e.message);
+    if (/fetch|network|failed/i.test(e.message)) relayBase = null;
+  }
+  motion();
+}
+
+function selectAircraft(hex, quiet) {
+  const p = planes.get(hex);
+  if (!p) return;
+  const a = p.a;
+  show({
+    kind: 'ac',
+    hex,
+    title: (a.flight || a.r || hex).trim(),
+    sub: [a.desc || a.t, a.ownOp].filter(Boolean).join(' · ') + (isEmerg(a) ? ' · EMERGENCY CODE' : ''),
+    rows: [
+      ['Registration', a.r],
+      ['Type', a.t],
+      ['Built', a.year],
+      ['Altitude', altText(a)],
+      ['Ground speed', a.gs != null ? fmt(a.gs) + ' kt' : ''],
+      ['Track', a.track != null ? fmt(a.track) + '°' : ''],
+      ['Vertical rate', a.baro_rate != null ? (a.baro_rate > 0 ? '+' : '') + fmt(a.baro_rate) + ' ft/min' : ''],
+      ['Squawk', a.squawk],
+      ['Emergency flag', a.emergency && a.emergency !== 'none' ? a.emergency : ''],
+      ['Position age', a.seen_pos != null ? fmt(a.seen_pos, 1) + ' s' : ''],
+    ],
+    links: [['Track on adsb.fi', 'https://globe.adsb.fi/?icao=' + encodeURIComponent(hex)]],
+    src: 'ADS-B broadcast received by volunteer feeders',
+  });
+  if (!quiet) go([a.lon, a.lat], 13.5, { duration: followSelected ? 800 : 1200 });
+}
+
+/* ---------- Buses (relay -> NJ Transit MyBusNow) ---------- */
+let busList = [];
+let busFeedTime = '';
+async function pollBuses() {
+  if (relayBase === null) return;
+  try {
+    const j = await getJSON(relayBase + '/api/buses', {}, 15000);
+    busList = j.buses || [];
+    busFeedTime = j.feedTime || '';
+    map.getSource('buses').setData({
+      type: 'FeatureCollection',
+      features: busList.map((b) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
+        properties: { id: b.id, route: b.route },
+      })),
+    });
+    for (const b of busList) spot('bus', 'Route ' + b.route, b.id, 'bus ' + b.id);
+    feed('buses', 'live', 'live', plural(busList.length, 'bus', 'buses') + ' nearby on routes ' + j.routes.join(', ') + (j.errors.length ? '. Some routes failed: ' + j.errors.join('; ') : ''));
+    if (selected && selected.kind === 'bus') selectBus(selected.id, !followSelected);
+  } catch (e) {
+    feed('buses', 'err', 'error', e.message);
+  }
+  motion();
+}
+
+function selectBus(id, quiet) {
+  const b = busList.find((x) => x.id === String(id));
+  if (!b) return;
+  show({
+    kind: 'bus',
+    id: b.id,
+    title: 'NJ Transit ' + b.route,
+    sub: b.headsign,
+    rows: [
+      ['To', b.destination],
+      ['Direction', b.direction],
+      ['Heading', b.heading],
+      ['Bus number', b.id],
+      ['Feed time', busFeedTime],
+    ],
+    src: 'NJ Transit MyBusNow',
+  });
+  if (!quiet) go([b.lon, b.lat], 15, { duration: followSelected ? 800 : 1200 });
+}
+
+function motion() {
+  const box = $('traffic'), em = [...planes.values()].filter((p) => isEmerg(p.a));
+  if (relayBase === null) {
+    box.className = 'card read warn';
+    box.querySelector('.big').textContent = 'Relay not connected';
+    box.querySelector('.sub').textContent = 'Run node server.js locally or add a relay URL in Live feeds for aircraft and buses.';
+    $('tvMove').textContent = '';
+    return;
+  }
+  const helis = [...planes.values()].filter((p) => isHeli(p.a)).length;
+  const busErr = FEEDS.buses.state === 'err';
+  box.className = 'card read ' + (em.length ? 'crit' : 'ok');
+  box.querySelector('.big').textContent = planes.size + ' aircraft' + (busErr ? '' : ' · ' + plural(busList.length, 'bus', 'buses'));
+  box.querySelector('.sub').textContent = em.length
+    ? 'Emergency code from ' + em.map((p) => (p.a.flight || p.a.r || p.a.hex).trim()).join(', ')
+    : plural(helis, 'helicopter', 'helicopters') + ' in range.' + (busErr ? ' Bus feed currently unavailable.' : ' Select anything moving for details.');
+  $('tvMove').textContent = planes.size + ' aircraft' + (busErr ? '' : ', ' + plural(busList.length, 'bus', 'buses'));
+}
+
+/* ---------- Weather and alerts (National Weather Service) ---------- */
+const NWS = 'https://api.weather.gov', GEO = { headers: { Accept: 'application/geo+json' } };
+let stations = null;
+
+async function pollWeather() {
+  const box = $('wx');
+  try {
+    if (!stations) {
+      const pt = await getJSON(`${NWS}/points/${CENTER[1]},${CENTER[0]}`, GEO);
+      $('tdZone').textContent = pt.properties.forecastZone.split('/').pop() + ' (county ' + pt.properties.county.split('/').pop() + ')';
+      const st = await getJSON(pt.properties.observationStations, GEO);
+      stations = st.features.slice(0, 5).map((f) => ({ id: f.properties.stationIdentifier, name: f.properties.name }));
+    }
+    for (const s of stations) {
+      const o = (await getJSON(`${NWS}/stations/${s.id}/observations/latest`, GEO)).properties;
+      if (o.temperature.value == null) continue;
+      const f = o.temperature.value * 9 / 5 + 32;
+      const feelsC = o.windChill && o.windChill.value != null ? o.windChill.value : o.heatIndex && o.heatIndex.value != null ? o.heatIndex.value : null;
+      const feelsF = feelsC != null ? feelsC * 9 / 5 + 32 : null;
+      const wind = o.windSpeed.value != null ? fmt(o.windSpeed.value * 0.621371) + ' mph' : null;
+      const vis = o.visibility.value != null ? fmt(o.visibility.value / 1609.34, 1) + ' mi visibility' : null;
+      const rh = o.relativeHumidity && o.relativeHumidity.value != null ? fmt(o.relativeHumidity.value) + '% humidity' : null;
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const dir = o.windDirection.value != null ? dirs[Math.round(o.windDirection.value / 45) % 8] + ' ' : '';
+
+      box.className = 'card read ok';
+      box.querySelector('.big').textContent = fmt(f) + '°F' + (o.textDescription ? ' · ' + o.textDescription : '');
+      const sub = box.querySelector('.sub');
+      sub.textContent = [
+        feelsF != null && Math.abs(feelsF - f) >= 3 ? 'Feels like ' + fmt(feelsF) + '°F' : null,
+        wind ? 'Wind ' + dir + wind : 'Wind calm or not reported',
+        rh,
+        vis,
+        'Measured at ' + s.name + ', ' + clock(o.timestamp),
+      ].filter(Boolean).join('. ') + '. ';
+      sub.append(el('a', {
+        href: `https://forecast.weather.gov/MapClick.php?lat=${CENTER[1]}&lon=${CENTER[0]}`,
+        target: '_blank',
+        rel: 'noopener',
+        textContent: 'NWS forecast',
+      }));
+      $('tvWx').textContent = fmt(f) + '°F ' + (o.textDescription || '');
+      feed('wx', 'live', 'live', 'Station ' + s.id);
+      return;
+    }
+    throw new Error('no nearby station reported a temperature');
+  } catch (e) {
+    box.className = 'card read warn';
+    box.querySelector('.sub').textContent = 'Weather is unavailable: ' + e.message;
+    feed('wx', 'err', 'error', e.message);
+  }
+}
+
+let prevAlertIds = '';
+async function pollAlerts() {
+  const box = $('alerts'), big = box.querySelector('.big'), sub = box.querySelector('.sub');
+  try {
+    const j = await getJSON(`${NWS}/alerts/active?point=${CENTER[1]},${CENTER[0]}`, GEO);
+    const list = j.features.map((f) => f.properties);
+    const ids = list.map((a) => a.id || a.event).join('|');
+    sub.textContent = '';
+    if (!list.length) {
+      box.className = 'card read ok';
+      big.textContent = 'None in effect';
+      sub.textContent = 'National Weather Service, checked ' + clock(Date.now());
+      $('tvAlert').textContent = '';
+    } else {
+      const bad = list.some((a) => ['Extreme', 'Severe'].includes(a.severity));
+      box.className = 'card read ' + (bad ? 'crit' : 'warn');
+      big.textContent = plural(list.length, 'active alert', 'active alerts');
+      for (const a of list) {
+        const until = a.ends || a.expires
+          ? new Date(a.ends || a.expires).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })
+          : 'further notice';
+        const row = el('button', { className: 'fac al', type: 'button' },
+          el('b', { textContent: a.event }),
+          el('span', { className: 'a', textContent: a.severity + ' · until ' + until })
+        );
+        row.addEventListener('click', () => {
+          lastFocus = row;
+          show({
+            kind: 'alert',
+            title: a.event,
+            sub: a.headline,
+            rows: [['Severity', a.severity], ['Urgency', a.urgency], ['Area', a.areaDesc], ['What to do', a.instruction], ['Details', a.description]],
+            src: a.senderName || 'National Weather Service',
+          });
+        });
+        sub.append(row);
+      }
+      $('tvAlert').textContent = 'ALERT: ' + list.map((a) => a.event).join(', ');
+      if (ids && ids !== prevAlertIds) announce('Active weather alert: ' + list.map((a) => a.event).join(', '));
+    }
+    prevAlertIds = ids;
+    feed('alerts', 'live', 'live', list.length + ' active');
+  } catch (e) {
+    box.className = 'card read warn';
+    big.textContent = 'Could not check';
+    sub.textContent = e.message + '. See weather.gov for current alerts.';
+    feed('alerts', 'err', 'error', e.message);
+  }
+}
+
+/* ---------- Hudson tide (NOAA CO-OPS 8518750, The Battery) ---------- */
+const COOPS = 'https://api.tidesandcurrents.noaa.gov', ST = '8518750';
+const eastern = (d) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(d).map((x) => [x.type, x.value])
+  );
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+};
+const t12 = (s) => {
+  const [h, m] = s.slice(11).split(':').map(Number);
+  return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+};
+
+function renderTideSparkline(hourlyPreds, nowEastern, curVal) {
+  const svg = $('tideChart');
+  if (!Array.isArray(hourlyPreds) || hourlyPreds.length < 4) {
+    svg.setAttribute('hidden', '');
+    return;
+  }
+  const vals = hourlyPreds.map((p) => parseFloat(p.v)).filter(Number.isFinite);
+  if (vals.length < 4) { svg.setAttribute('hidden', ''); return; }
+  const minV = Math.min(...vals, curVal) - 0.3;
+  const maxV = Math.max(...vals, curVal) + 0.3;
+  const span = Math.max(0.5, maxV - minV);
+  const W = 220, H = 46, padX = 4, padY = 6;
+  const xFor = (i) => padX + (i / (hourlyPreds.length - 1)) * (W - padX * 2);
+  const yFor = (v) => H - padY - ((v - minV) / span) * (H - padY * 2);
+
+  const pts = hourlyPreds.map((p, i) => `${xFor(i).toFixed(1)},${yFor(parseFloat(p.v)).toFixed(1)}`);
+  const areaPts = `${xFor(0).toFixed(1)},${(H - padY).toFixed(1)} ${pts.join(' ')} ${xFor(hourlyPreds.length - 1).toFixed(1)},${(H - padY).toFixed(1)}`;
+
+  // Locate current hour position along today's 24h curve
+  const [hh, mm] = nowEastern.slice(11).split(':').map(Number);
+  const frac = Math.max(0, Math.min(1, (hh * 60 + mm) / (23 * 60)));
+  const dotX = padX + frac * (W - padX * 2);
+  const dotY = yFor(curVal);
+
+  svg.textContent = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  const sEl = (tag, attrs) => {
+    const n = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  };
+  const title = sEl('title', {});
+  title.textContent = `Today's predicted Hudson River tide curve at The Battery; current water level ${fmt(curVal, 1)} ft`;
+  svg.append(
+    title,
+    sEl('polygon', { points: areaPts, fill: 'var(--river)', 'fill-opacity': '0.16' }),
+    sEl('polyline', { points: pts.join(' '), fill: 'none', stroke: 'var(--river)', 'stroke-width': '1.8', 'stroke-linejoin': 'round' }),
+    sEl('line', { x1: dotX.toFixed(1), y1: padY, x2: dotX.toFixed(1), y2: H - padY, stroke: 'var(--line)', 'stroke-dasharray': '2,2', 'stroke-width': '1' }),
+    sEl('circle', { cx: dotX.toFixed(1), cy: dotY.toFixed(1), r: '3.6', fill: 'var(--signal)', stroke: 'var(--paper)', 'stroke-width': '1.5' })
+  );
+  svg.removeAttribute('hidden');
+}
+
+let flood = null;
+async function pollTide() {
+  const box = $('tide');
+  const q = (o) => `${COOPS}/api/prod/datagetter?station=${ST}&time_zone=lst_ldt&units=english&format=json&application=TinyEdgewater&` + new URLSearchParams(o);
+  const todayStr = eastern(new Date()).slice(0, 10).replace(/-/g, '');
+  try {
+    if (!flood) flood = await getJSON(`${COOPS}/mdapi/prod/webapi/stations/${ST}/floodlevels.json`);
+    const [lvl, stnd, pred, hourly] = await Promise.all([
+      getJSON(q({ product: 'water_level', datum: 'MLLW', range: 1 })),
+      getJSON(q({ product: 'water_level', datum: 'STND', date: 'latest' })),
+      getJSON(q({ product: 'predictions', datum: 'MLLW', interval: 'hilo', begin_date: todayStr, range: 48 })),
+      getJSON(q({ product: 'predictions', datum: 'MLLW', interval: 'h', begin_date: todayStr, range: 24 })).catch(() => null),
+    ]);
+    if (lvl.error || stnd.error || pred.error) throw new Error((lvl.error || stnd.error || pred.error).message);
+
+    const obs = (lvl.data || []).filter((x) => x.v !== '' && Number.isFinite(parseFloat(x.v)));
+    if (!obs.length) throw new Error('no recent water level observation');
+    const cur = obs[obs.length - 1], prev = obs[Math.max(0, obs.length - 4)];
+    const v = parseFloat(cur.v), dv = v - parseFloat(prev.v);
+    const trend = Math.abs(dv) < 0.03 ? 'slack' : dv > 0 ? 'rising' : 'falling';
+    const nowE = eastern(new Date());
+    const preds = pred.predictions || [];
+    const next = preds.find((p) => p.t > nowE);
+    const todayVals = preds.slice(0, 4).map((p) => parseFloat(p.v)).filter(Number.isFinite);
+    const lo = todayVals.length ? Math.min(...todayVals) : 0;
+    const hi = todayVals.length ? Math.max(...todayVals) : 5;
+    const pct = hi > lo ? Math.max(2, Math.min(100, ((v - lo) / (hi - lo)) * 100)) : 50;
+
+    const sv = stnd.data && stnd.data[0] ? parseFloat(stnd.data[0].v) : NaN;
+    const stage = Number.isFinite(sv)
+      ? (sv >= flood.nos_major ? 'Major flood stage' : sv >= flood.nos_moderate ? 'Moderate flood stage' : sv >= flood.nos_minor ? 'Minor flood stage' : null)
+      : null;
+
+    box.className = 'card read ' + (stage ? 'crit' : 'ok');
+    box.querySelector('.big').textContent = fmt(v, 1) + ' ft, ' + trend;
+    renderTideSparkline(hourly && hourly.predictions, nowE, v);
+
+    const g = box.querySelector('.gauge');
+    g.hidden = false;
+    g.firstElementChild.style.width = pct + '%';
+    g.title = 'Between the predicted low (' + fmt(lo, 1) + ' ft) and high (' + fmt(hi, 1) + ' ft)';
+
+    const floodText = Number.isFinite(sv)
+      ? (stage ? stage + ' at the gauge. ' : fmt(flood.nos_minor - sv, 1) + ' ft below minor flood stage. ')
+      : '';
+    box.querySelector('.sub').textContent =
+      floodText +
+      (next ? 'Next ' + (next.type === 'H' ? 'high' : 'low') + ' ' + t12(next.t) + ' (' + fmt(next.v, 1) + ' ft). ' : '') +
+      'NOAA gauge at The Battery, ' + t12(cur.t) + ', above low-water datum.';
+    $('tvTide').textContent = 'Tide ' + fmt(v, 1) + ' ft ' + trend;
+    feed('tide', 'live', 'live', 'Reading from ' + t12(cur.t));
+  } catch (e) {
+    box.className = 'card read warn';
+    box.querySelector('.sub').textContent = 'Tide is unavailable: ' + e.message;
+    feed('tide', 'err', 'error', e.message);
+  }
+}
+
+/* ---------- Mapped safety equipment (OpenStreetMap via Overpass; cached a week) ---------- */
+async function loadExtras() {
+  const KEY = 'tinyEdgewater.extras.v1';
+  const apply = (els, when) => {
+    const labels = {
+      fire_hydrant: 'Fire hydrant', defibrillator: 'Defibrillator (AED)', phone: 'Emergency phone',
+      life_ring: 'Life ring', assembly_point: 'Assembly point', ambulance_station: 'Ambulance station', water_rescue: 'Water rescue',
+    };
+    const feats = els.filter((e) => e.lat && e.tags && labels[e.tags.emergency]).map((e) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [e.lon, e.lat] },
+      properties: {
+        kind: e.tags.emergency,
+        title: e.tags.name || labels[e.tags.emergency],
+        osm: e.id,
+        rows: JSON.stringify(Object.entries(e.tags).filter(([k]) => !/^(source|created_by)/.test(k)).slice(0, 8)),
+      },
+    }));
+    map.getSource('extras').setData({ type: 'FeatureCollection', features: feats });
+    const n = (k) => feats.filter((f) => f.properties.kind === k).length;
+    feed('extras', 'live', 'loaded', feats.length + ' points in the borough (' + n('fire_hydrant') + ' hydrants, ' + n('defibrillator') + ' defibrillators). Zoom in to see them. Fetched ' + new Date(when).toLocaleDateString('en-US'));
+  };
+  try {
+    const c = JSON.parse(localStorage.getItem(KEY));
+    if (c && Array.isArray(c.els) && c.els.length > 0 && Date.now() - c.at < 6048e5) return apply(c.els, c.at);
+  } catch (e) {}
+  const q = '[out:json][timeout:25];area(3600170593)->.e;node["emergency"](area.e);out tags 600;';
+  for (const host of ['https://overpass-api.de', 'https://overpass.kumi.systems', 'https://overpass.private.coffee']) {
+    try {
+      const j = await getJSON(host + '/api/interpreter', {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(q),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      }, 30000);
+      if (!Array.isArray(j.elements)) throw new Error('bad response');
+      if (j.elements.length > 0) {
+        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), els: j.elements })); } catch (e) {}
+      }
+      return apply(j.elements, Date.now());
+    } catch (e) {}
+  }
+  feed('extras', 'err', 'unavailable', 'The OpenStreetMap query servers did not answer. It will try again next time the page opens');
+}
+
+/* ---------- Spotted (deduplicated by unique ICAO hex / bus ID) ---------- */
+let spotted = { aircraft: {}, bus: {} };
+try { spotted = Object.assign(spotted, JSON.parse(localStorage.getItem('tinyEdgewater.spotted')) || {}); } catch (e) {}
+let spotDirty = false;
+function spot(group, key, uniqueId, example) {
+  const g = spotted[group];
+  if (!g[key]) g[key] = { n: 0, ex: example, ids: [] };
+  const id = String(uniqueId || example);
+  if (!g[key].ids.includes(id)) {
+    g[key].ids.push(id);
+    if (g[key].ids.length > 250) g[key].ids.shift();
+    g[key].n++;
+    if (example) g[key].ex = example;
+    spotDirty = true;
+  }
+}
+function renderSpotted() {
+  if (!spotDirty && $('spotted').childElementCount) return;
+  spotDirty = false;
+  try { localStorage.setItem('tinyEdgewater.spotted', JSON.stringify(spotted)); } catch (e) {}
+  const box = $('spotted');
+  box.textContent = '';
+  const rows = [
+    ...Object.entries(spotted.aircraft).map(([k, v]) => [k, v, 'aircraft']),
+    ...Object.entries(spotted.bus).map(([k, v]) => [k, v, 'buses']),
+  ].sort((a, b) => b[1].n - a[1].n);
+  if (!rows.length) {
+    box.append(el('p', { textContent: 'Nothing yet. The list fills in as aircraft and buses are received.' }));
+    return;
+  }
+  const dl = el('dl', { className: 'kv' });
+  for (const [k, v, unit] of rows.slice(0, 60)) {
+    dl.append(
+      el('dt', { textContent: k }),
+      el('dd', { textContent: v.n + ' ' + (v.n === 1 ? unit.replace(/e?s$/, '') : unit) + (unit === 'aircraft' && v.ex ? ' · e.g. ' + v.ex : '') })
+    );
+  }
+  box.append(dl);
+}
+$('clearSpotted').addEventListener('click', () => {
+  spotted = { aircraft: {}, bus: {} };
+  spotDirty = true;
+  renderSpotted();
+  showToast('Spotted list cleared');
+});
+
+/* ---------- Controls: facilities, viewpoints, sky, layers, relay, search ---------- */
+for (const f of FAC) {
+  const b = el('button', { className: 'fac', type: 'button' },
+    el('div', { className: 'n' }, el('span', { className: 'tag ' + f.kind, textContent: f.tag }), f.name),
+    el('div', { className: 'a', textContent: f.addr })
+  );
+  for (const [k, v] of f.phones) b.append(el('div', { className: 'p', textContent: k + ' ' + v }));
+  b.addEventListener('click', () => { lastFocus = b; selectFacility(f); });
+  $('facList').append(b);
+}
+
+for (const vp of VIEWPOINTS) {
+  const b = el('button', { className: 'chip', type: 'button', textContent: vp.label });
+  b.addEventListener('click', () => go(vp.center, vp.zoom, { exactZoom: true, pitch: vp.pitch, bearing: vp.bearing }));
+  $('viewpoints').append(b);
+}
+
+$('skyBtns').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-sky-mode]');
+  if (!btn) return;
+  skyMode = btn.dataset.skyMode;
+  updateSkyButtons();
+  applySky(true);
+});
+
+for (const cb of document.querySelectorAll('input[data-layer]')) {
+  cb.addEventListener('change', () => {
+    const on = cb.checked;
+    const vis = on ? 'visible' : 'none';
+    const key = cb.dataset.layer;
+    if (key === 'buildings3d' && map && map.getLayer('buildings')) {
+      map.setLayoutProperty('buildings', 'visibility', vis);
+    } else if (key === 'aircraft' && map) {
+      for (const l of ['aircraft', 'trails']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+    } else if (key === 'buses' && map) {
+      for (const l of ['buses', 'bus-label']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+    } else if (key === 'extras' && map && map.getLayer('extras')) {
+      map.setLayoutProperty('extras', 'visibility', vis);
+    } else if (key === 'facilities') {
+      for (const m of facilityMarkers) m.classList.toggle('is-hidden', !on);
+    }
+  });
+}
+
+$('shareBtn').addEventListener('click', () => copyShareLink());
+$('resetBtn').addEventListener('click', () => {
+  followSelected = false;
+  updateFollowButton();
+  go(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom, { exactZoom: true, pitch: DEFAULT_VIEW.pitch, bearing: DEFAULT_VIEW.bearing });
+});
+
+$('relayForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const raw = $('relayInput').value.trim();
+  const clean = sanitizeRelayUrl(raw);
+  if (raw && !clean) {
+    showToast('Enter a valid http:// or https:// relay URL');
+    return;
+  }
+  customRelay = clean;
+  try {
+    if (clean) localStorage.setItem(RELAY_STORAGE_KEY, clean);
+    else localStorage.removeItem(RELAY_STORAGE_KEY);
+  } catch (err) {}
+  relayBase = null;
+  if (await findRelay()) {
+    feed('aircraft', 'wait', 'connecting');
+    feed('buses', 'wait', 'connecting');
+    pollAircraft();
+    pollBuses();
+    showToast('Connected to relay');
+  } else {
+    feed('aircraft', 'off', 'relay off');
+    feed('buses', 'off', 'relay off');
+    motion();
+    showToast('Could not reach relay');
+  }
+});
+
+$('refreshFeeds').addEventListener('click', async () => {
+  showToast('Refreshing live feeds…');
+  pollWeather();
+  pollAlerts();
+  pollTide();
+  if (relayBase === null) await findRelay();
+  if (relayBase !== null) {
+    pollAircraft();
+    pollBuses();
+  } else {
+    motion();
+  }
+});
+
+let searchAnnounceTimer = null;
+$('search').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase(), box = $('results');
+  box.textContent = '';
+  if (q.length < 2) return;
+  const hits = [];
+  for (const f of FAC) {
+    if ((f.name + ' ' + f.addr + ' ' + f.kind + ' ' + f.tag).toLowerCase().includes(q)) {
+      hits.push([f.name, f.addr, () => selectFacility(f)]);
+    }
+  }
+  for (const [hex, p] of planes) {
+    const a = p.a, s = [a.flight, a.r, a.t, a.desc, a.ownOp, hex].join(' ').toLowerCase();
+    if (s.includes(q)) hits.push([(a.flight || a.r || hex).trim(), (a.desc || a.t || 'Aircraft') + ', ' + altText(a), () => selectAircraft(hex)]);
+  }
+  for (const b of busList) {
+    if (('bus ' + b.route + ' ' + b.headsign + ' ' + b.destination + ' ' + b.id).toLowerCase().includes(q)) {
+      hits.push(['NJ Transit ' + b.route, b.headsign, () => selectBus(b.id)]);
+    }
+  }
+  if (!hits.length) {
+    box.append(el('li', {}, el('small', { textContent: 'No match among places or anything currently in range.' })));
+  } else {
+    for (const [t, s, fn] of hits.slice(0, 8)) {
+      const btn = el('button', { type: 'button' }, t, el('br'), el('small', { textContent: s }));
+      btn.addEventListener('click', () => {
+        $('results').textContent = '';
+        $('search').value = '';
+        fn();
+      });
+      box.append(el('li', {}, btn));
+    }
+  }
+  clearTimeout(searchAnnounceTimer);
+  searchAnnounceTimer = setTimeout(() => {
+    announce(hits.length ? plural(hits.length, 'search result', 'search results') : 'No matches found');
+  }, 350);
+});
+
+const toggleBtn = $('toggle');
+function setMobileMenuOpen(open) {
+  document.body.classList.toggle('min', !open);
+  toggleBtn.setAttribute('aria-expanded', String(open));
+  toggleBtn.textContent = open ? 'Hide' : 'Menu';
+}
+toggleBtn.addEventListener('click', () => setMobileMenuOpen(document.body.classList.contains('min')));
+if (matchMedia('(max-width: 780px)').matches) setMobileMenuOpen(false);
+
+/* ---------- TV mode ---------- */
+let tvTimer = null, tvStep = 0;
+function tvNext() {
+  const stops = FAC.filter((f) => f.ll && Math.abs(f.ll[1] - CENTER[1]) < 0.035).map((f) => ({ ll: f.ll, zoom: 16 }));
+  for (const p of planes.values()) if (p.a.alt_baro !== 'ground') stops.push({ ll: [p.a.lon, p.a.lat], zoom: 13.8 });
+  stops.unshift({ ll: CENTER, zoom: 13.6 });
+  const s = stops[tvStep++ % stops.length];
+  const o = { center: s.ll, zoom: s.zoom, pitch: 60, bearing: map.getBearing() + 35 };
+  reduced ? map.jumpTo(o) : map.easeTo({ ...o, duration: 14000, easing: (t) => t });
+}
+function tv(on) {
+  document.body.classList.toggle('tv', on);
+  clearInterval(tvTimer);
+  if (on) {
+    tvStep = 0;
+    tvNext();
+    tvTimer = setInterval(tvNext, 15000);
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    map.stop();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+}
+$('tvOn').addEventListener('click', () => tv(true));
+$('tvOff').addEventListener('click', () => tv(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (document.body.classList.contains('tv')) tv(false);
+  else if (!$('detail').hidden) closeDetail();
+  else if ($('results').childElementCount) { $('results').textContent = ''; }
+});
+setInterval(() => { $('tvClock').textContent = clock(Date.now()) + ' in Edgewater'; }, 1000);
+
+/* ---------- Start ---------- */
+function every(ms, fn) { fn(); setInterval(() => { if (!document.hidden) fn(); }, ms); }
+async function startFeeds() {
+  every(300000, pollWeather);
+  every(120000, pollAlerts);
+  every(360000, pollTide);
+  every(60000, () => applySky(false));
+  every(10000, renderSpotted);
+  loadExtras();
+
+  const relay = async () => {
+    if (relayBase !== null) return;
+    if (await findRelay()) {
+      feed('aircraft', 'wait', 'connecting');
+      feed('buses', 'wait', 'connecting');
+      pollAircraft();
+      pollBuses();
+    } else {
+      feed('aircraft', 'off', 'relay off');
+      feed('buses', 'off', 'relay off');
+      motion();
+    }
+  };
+  every(20000, relay);
+  setInterval(() => { if (!document.hidden) pollAircraft(); }, 5000);
+  setInterval(() => { if (!document.hidden) pollBuses(); }, 15000);
+}
+
+feed('map', 'wait', 'loading');
+if (!window.maplibregl) {
+  $('welcomeMsg').textContent = 'The map library did not load. Check the internet connection and reload.';
+} else {
+  try {
+    initMap();
+  } catch (e) {
+    $('welcomeMsg').textContent = 'This browser could not start the 3D map (WebGL is required): ' + e.message;
+  }
+}
+</script>
+</body>
+</html>
