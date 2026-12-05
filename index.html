@@ -30,17 +30,21 @@
 @layer theme {
   :root {
     --paper: #fbfaf6;
-    --paper-soft: #f3f0e6;
-    --ink: #1f2a30;
-    --muted: #526068;
-    --line: #d6d2c6;
-    --river: #235c75;
-    --signal: #b84a14;
+    --paper-glass: rgba(251, 250, 246, 0.93);
+    --glass-edge: rgba(255, 255, 255, 0.72);
+    --paper-soft: #f2eee4;
+    --ink: #1c272e;
+    --muted: #4f5e67;
+    --line: rgba(154, 148, 134, 0.36);
+    --river: #205a74;
+    --signal: #c24b14;
     --crit: #b3261e;
     --warn: #8c4f00;
-    --ok: #226045;
-    --shadow: 0 8px 28px rgba(20, 30, 36, 0.18);
-    --radius: 10px;
+    --ok: #1f6145;
+    --shadow: 0 10px 30px rgba(18, 29, 36, 0.16), 0 2px 6px rgba(18, 29, 36, 0.08);
+    --sky-top: rgba(136, 182, 217, 0.42);
+    --sky-mid: rgba(231, 237, 235, 0.14);
+    --radius: 11px;
     --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
     --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
@@ -49,29 +53,37 @@
   }
 
   :root[data-sky="dusk"] {
-    --paper: #f7efe7;
-    --paper-soft: #eee2d6;
+    --paper: #f7eee5;
+    --paper-glass: rgba(247, 238, 229, 0.93);
+    --glass-edge: rgba(255, 242, 228, 0.6);
+    --paper-soft: #ece0d3;
     --ink: #22262b;
-    --muted: #5b5552;
-    --line: #cfc0b2;
+    --muted: #5a524f;
+    --line: rgba(158, 138, 122, 0.42);
     --river: #265973;
-    --signal: #b04616;
-    --shadow: 0 8px 28px rgba(26, 20, 18, 0.24);
+    --signal: #b84616;
+    --shadow: 0 10px 32px rgba(34, 20, 18, 0.24), 0 2px 6px rgba(34, 20, 18, 0.1);
+    --sky-top: rgba(232, 148, 98, 0.46);
+    --sky-mid: rgba(105, 92, 128, 0.18);
     color-scheme: light;
   }
 
   :root[data-sky="night"] {
-    --paper: #161c22;
-    --paper-soft: #1e262f;
-    --ink: #e8edf0;
-    --muted: #9aa7b0;
-    --line: #2d3843;
-    --river: #7fc0dc;
-    --signal: #ff8a4c;
+    --paper: #141b22;
+    --paper-glass: rgba(18, 25, 34, 0.91);
+    --glass-edge: rgba(180, 210, 235, 0.12);
+    --paper-soft: #1d2632;
+    --ink: #ebf0f4;
+    --muted: #98a8b5;
+    --line: rgba(120, 148, 174, 0.24);
+    --river: #7ec4e2;
+    --signal: #ff8c4c;
     --crit: #ff736a;
     --warn: #f0b040;
     --ok: #6fcf97;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    --shadow: 0 12px 34px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.35);
+    --sky-top: rgba(8, 16, 30, 0.65);
+    --sky-mid: rgba(28, 46, 68, 0.22);
     color-scheme: dark;
   }
 }
@@ -104,6 +116,15 @@
 @layer layout {
   #map-wrap { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; }
   #map { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; background: #e8e4d8; }
+  #sky-haze {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 0;
+    block-size: 150px;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(to bottom, var(--sky-top, rgba(136, 182, 217, 0.36)) 0%, var(--sky-mid, rgba(231, 237, 235, 0.14)) 55%, transparent 100%);
+  }
 
   #left {
     position: absolute;
@@ -149,10 +170,12 @@
 
 @layer components {
   .card {
-    background: var(--paper);
+    background: var(--paper-glass);
+    backdrop-filter: blur(10px) saturate(1.18);
+    -webkit-backdrop-filter: blur(10px) saturate(1.18);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--glass-edge);
   }
 
   #intro { padding: 13px 15px 11px; }
@@ -852,6 +875,7 @@
 <body>
 <main id="map-wrap">
   <div id="map" role="application" aria-label="Interactive 3D map of Edgewater, New Jersey"></div>
+  <div id="sky-haze" aria-hidden="true"></div>
 </main>
 
 <div id="welcome" role="status">
@@ -971,6 +995,7 @@
         <div class="ctrl-group">
           <span class="ctrl-label">Visible layers</span>
           <div class="layer-list">
+            <label class="layer-opt"><input type="checkbox" data-layer="terrain" checked> 3D Palisades terrain</label>
             <label class="layer-opt"><input type="checkbox" data-layer="buildings3d" checked> 3D buildings</label>
             <label class="layer-opt"><input type="checkbox" data-layer="radar" checked> Live precipitation radar</label>
             <label class="layer-opt"><input type="checkbox" data-layer="aircraft" checked> Aircraft &amp; altitude trails</label>
@@ -1065,7 +1090,7 @@
       <summary>Attribution</summary>
       <div class="sec">
         <dl class="kv">
-          <dt>Map</dt><dd>OpenStreetMap contributors, tiles by OpenFreeMap</dd>
+          <dt>Map</dt><dd>OpenStreetMap contributors, tiles by OpenFreeMap, elevation by AWS Terrarium DEM</dd>
           <dt>Aircraft</dt><dd>adsb.fi, adsb.lol, OpenSky Network</dd>
           <dt>Buses</dt><dd>NJ Transit MyBusNow</dd>
           <dt>Traffic cameras</dt><dd>NYC DOT Traffic Management Center (webcams.nyctmc.org)</dd>
@@ -1262,11 +1287,12 @@ const FAC = [
 
 const VIEWPOINTS = [
   { id: 'overview', label: 'Overview', ...DEFAULT_VIEW },
-  { id: 'ferry', label: 'Ferry & waterfront', center: [-73.9697, 40.8279], zoom: 15.6, pitch: 58, bearing: -52 },
-  { id: 'hall', label: 'Borough Hall / PD', center: HALL, zoom: 16.0, pitch: 54, bearing: -66 },
-  { id: 'fire', label: 'North / Firehouse', center: [-73.9692, 40.8423], zoom: 15.6, pitch: 55, bearing: -45 },
-  { id: 'gwb', label: 'GWB & Hudson cams', center: [-73.952, 40.838], zoom: 13.6, pitch: 50, bearing: -45 },
-  { id: 'corridor', label: '5 nm airspace', center: CENTER, zoom: 11.9, pitch: 38, bearing: -28 },
+  { id: 'palisades', label: 'Palisades cliff', center: [-73.977, 40.822], zoom: 14.4, pitch: 68, bearing: -72 },
+  { id: 'ferry', label: 'Ferry & waterfront', center: [-73.9697, 40.8279], zoom: 15.6, pitch: 60, bearing: -52 },
+  { id: 'hall', label: 'Borough Hall / PD', center: HALL, zoom: 16.0, pitch: 56, bearing: -66 },
+  { id: 'fire', label: 'North / Firehouse', center: [-73.9692, 40.8423], zoom: 15.6, pitch: 58, bearing: -45 },
+  { id: 'gwb', label: 'GWB & Hudson cams', center: [-73.952, 40.838], zoom: 13.6, pitch: 54, bearing: -45 },
+  { id: 'corridor', label: '5 nm airspace', center: CENTER, zoom: 11.9, pitch: 40, bearing: -28 },
 ];
 
 /* Curated verified NYC DOT cameras across the Hudson & GWB ramps (live JPEGs work directly in <img> without a relay) */
@@ -1341,60 +1367,100 @@ function fmtDuration(ms) {
   return h ? `${h}h ${m}m` : `${m}m`;
 }
 
-/* ---------- Map style ---------- */
+/* ---------- Map style (3D Palisades DEM terrain + architectural diorama palette) ---------- */
 const PAL = {
   day: {
-    land: '#e8e4d8', green: '#c7d5b1', water: '#8fb0bd', road: '#ffffff', casing: '#cdc6b4', path: '#b9b19c',
-    bldgLow: '#f6f3ec', bldgMid: '#ebe5d8', bldgTall: '#dfd6c5',
-    pier: '#d8d2c2', text: '#343e45', halo: '#fffdf7', wtext: '#28586e', ferry: '#366f8a', bound: '#c9541b', ring: '#235c75',
+    land: '#eae5d8', wood: '#b7cca0', park: '#cbe0b4', water: '#7fa7ba', shore: '#b5d2df',
+    road: '#ffffff', hwy: '#fff2cf', casing: '#c8c0ac', hwyCasing: '#c8ab73', path: '#b4ab96',
+    bldgLow: '#f8f4eb', bldgMid: '#ebe3d4', bldgHigh: '#d8e0e6', bldgTower: '#c1cfd9', bldgLine: '#d6cebe',
+    pier: '#d8d1c0', text: '#2e3840', halo: '#fffdf7', wtext: '#235166', ferry: '#356d88', bound: '#c9541b', ring: '#205a74',
+    hillHi: '#fffdf5', hillSh: '#7c8b94', hillEx: 0.42,
+    sky: { 'sky-color': '#88b6d9', 'horizon-color': '#e7edeb', 'fog-color': '#dce6e9', 'sky-horizon-blend': 0.55, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.65 },
   },
   dusk: {
-    land: '#cfc2b8', green: '#a6b097', water: '#6b899f', road: '#f1e7dc', casing: '#a3968c', path: '#93877c',
-    bldgLow: '#e6d3c2', bldgMid: '#dabfa9', bldgTall: '#cca78e',
-    pier: '#b9aca0', text: '#2a3036', halo: '#efe3d8', wtext: '#e9eef2', ferry: '#dbe6ee', bound: '#b0481a', ring: '#265973',
+    land: '#cfc0b4', wood: '#9ca88c', park: '#aeb799', water: '#5e7f98', shore: '#9cb5c6',
+    road: '#f2e6da', hwy: '#f7d8b4', casing: '#9d8e84', hwyCasing: '#b48160', path: '#8d7f74',
+    bldgLow: '#ecd6c4', bldgMid: '#debba0', bldgHigh: '#c7a49c', bldgTower: '#aa92a4', bldgLine: '#b8a090',
+    pier: '#b9a99d', text: '#262b31', halo: '#f0e2d5', wtext: '#e9eef2', ferry: '#dce6ee', bound: '#b54618', ring: '#265973',
+    hillHi: '#ffd9ad', hillSh: '#5b4b58', hillEx: 0.48,
+    sky: { 'sky-color': '#49587a', 'horizon-color': '#e6a57c', 'fog-color': '#d7b29c', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.75, 'fog-ground-blend': 0.7 },
   },
   night: {
-    land: '#1c2128', green: '#1d2a26', water: '#0e1822', road: '#3b434e', casing: '#12171d', path: '#2e3640',
-    bldgLow: '#2b333e', bldgMid: '#34404f', bldgTall: '#425266',
-    pier: '#262d36', text: '#c2ccd6', halo: '#0d1117', wtext: '#6f9bb3', ferry: '#4f7f99', bound: '#ff8a4c', ring: '#7fc0dc',
+    land: '#161c24', wood: '#14231e', park: '#1b2e27', water: '#0b1623', shore: '#1e3952',
+    road: '#34404f', hwy: '#4d5d73', casing: '#0f141b', hwyCasing: '#1b2533', path: '#28323e',
+    bldgLow: '#232c37', bldgMid: '#2f3d4f', bldgHigh: '#415670', bldgTower: '#5b7699', bldgLine: '#1a222c',
+    pier: '#242e3b', text: '#cad5e0', halo: '#0b1017', wtext: '#75a6c2', ferry: '#578ba8', bound: '#ff8a4c', ring: '#7ec4e2',
+    hillHi: '#4a6078', hillSh: '#080c13', hillEx: 0.36,
+    sky: { 'sky-color': '#09101c', 'horizon-color': '#1d2d42', 'fog-color': '#152233', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.65 },
   },
 };
 
+const TERRARIUM_TILES = ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'];
 const THEMED = [];
 function bldgColorExpr(s) {
   const p = PAL[s];
-  return ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 6, p.bldgLow, 22, p.bldgMid, 60, p.bldgTall];
+  return [
+    'interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6],
+    6, p.bldgLow,
+    18, p.bldgMid,
+    42, p.bldgHigh,
+    85, p.bldgTower,
+  ];
 }
 
 function buildStyle(s) {
   THEMED.length = 0;
   const T = (layer, prop, key) => { THEMED.push([layer, prop, key]); return PAL[s][key]; };
-  const roadClasses = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'];
-  const roadFilter = ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], roadClasses, true, false]];
+  const localRoads = ['primary', 'secondary', 'tertiary', 'minor', 'service'];
+  const hwyRoads = ['motorway', 'trunk'];
+  const localFilter = ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], localRoads, true, false]];
+  const hwyFilter = ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], hwyRoads, true, false]];
   const width = (k) => [
     'interpolate', ['exponential', 1.6], ['zoom'],
-    12, ['*', k, ['match', ['get', 'class'], ['motorway', 'trunk'], 1.8, 'primary', 1.5, ['secondary', 'tertiary'], 1, 'minor', 0.5, 0.3]],
-    18, ['*', k, ['match', ['get', 'class'], ['motorway', 'trunk'], 26, 'primary', 22, ['secondary', 'tertiary'], 16, 'minor', 10, 5]],
+    12, ['*', k, ['match', ['get', 'class'], ['motorway', 'trunk'], 2.1, 'primary', 1.5, ['secondary', 'tertiary'], 1, 'minor', 0.5, 0.3]],
+    18, ['*', k, ['match', ['get', 'class'], ['motorway', 'trunk'], 28, 'primary', 22, ['secondary', 'tertiary'], 16, 'minor', 10, 5]],
   ];
   const font = ['Noto Sans Regular'], bold = ['Noto Sans Bold'];
   return {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+    sky: PAL[s].sky,
+    sources: {
+      omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      terrainDem: { type: 'raster-dem', tiles: TERRARIUM_TILES, tileSize: 256, maxzoom: 12, encoding: 'terrarium' },
+      hillshadeDem: { type: 'raster-dem', tiles: TERRARIUM_TILES, tileSize: 256, maxzoom: 12, encoding: 'terrarium' },
+    },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': T('land', 'background-color', 'land') } },
-      { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass'], true, false], paint: { 'fill-color': T('landcover', 'fill-color', 'green'), 'fill-opacity': 0.8 } },
-      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': T('park', 'fill-color', 'green') } },
+      { id: 'landcover-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': T('landcover-wood', 'fill-color', 'wood'), 'fill-opacity': 0.85 } },
+      { id: 'landcover-grass', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'grass'], paint: { 'fill-color': T('landcover-grass', 'fill-color', 'park'), 'fill-opacity': 0.78 } },
+      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': T('park', 'fill-color', 'park'), 'fill-opacity': 0.88 } },
+      {
+        id: 'palisades-hillshade',
+        type: 'hillshade',
+        source: 'hillshadeDem',
+        paint: {
+          'hillshade-highlight-color': T('palisades-hillshade', 'hillshade-highlight-color', 'hillHi'),
+          'hillshade-shadow-color': T('palisades-hillshade', 'hillshade-shadow-color', 'hillSh'),
+          'hillshade-exaggeration': T('palisades-hillshade', 'hillshade-exaggeration', 'hillEx'),
+          'hillshade-illumination-anchor': 'map',
+        },
+      },
       { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': T('water', 'fill-color', 'water') } },
+      { id: 'water-shore', type: 'line', source: 'omt', 'source-layer': 'water', paint: { 'line-color': T('water-shore', 'line-color', 'shore'), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.2, 16, 3.2], 'line-opacity': 0.75 } },
       { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', paint: { 'line-color': T('waterway', 'line-color', 'water'), 'line-width': 1.5 } },
       { id: 'pier-area', type: 'fill', source: 'omt', 'source-layer': 'transportation', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'class'], 'pier']], paint: { 'fill-color': T('pier-area', 'fill-color', 'pier') } },
       { id: 'pier-line', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'class'], 'pier']], paint: { 'line-color': T('pier-line', 'line-color', 'pier'), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 10] } },
-      { id: 'ferry', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'ferry'], paint: { 'line-color': T('ferry', 'line-color', 'ferry'), 'line-width': 1.4, 'line-dasharray': [3, 3] } },
+      { id: 'ferry', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'ferry'], paint: { 'line-color': T('ferry', 'line-color', 'ferry'), 'line-width': 1.5, 'line-dasharray': [3, 3] } },
       { id: 'path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 14, filter: ['match', ['get', 'class'], ['path', 'track'], true, false], paint: { 'line-color': T('path', 'line-color', 'path'), 'line-width': 1, 'line-dasharray': [2, 2] } },
-      { id: 'road-casing', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('road-casing', 'line-color', 'casing'), 'line-width': width(1.35) } },
-      { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('road', 'line-color', 'road'), 'line-width': width(1) } },
+      { id: 'road-casing', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: localFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('road-casing', 'line-color', 'casing'), 'line-width': width(1.38) } },
+      { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: localFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('road', 'line-color', 'road'), 'line-width': width(1) } },
+      { id: 'hwy-casing', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: hwyFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('hwy-casing', 'line-color', 'hwyCasing'), 'line-width': width(1.38) } },
+      { id: 'hwy', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: hwyFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': T('hwy', 'line-color', 'hwy'), 'line-width': width(1) } },
       { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': T('rail', 'line-color', 'casing'), 'line-width': 1.2 } },
-      { id: 'boundary', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['all', ['>=', ['get', 'admin_level'], 6], ['<=', ['get', 'admin_level'], 8]], paint: { 'line-color': T('boundary', 'line-color', 'bound'), 'line-width': 1.3, 'line-dasharray': [1, 3], 'line-opacity': 0.85 } },
+      { id: 'boundary-halo', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['all', ['>=', ['get', 'admin_level'], 6], ['<=', ['get', 'admin_level'], 8]], paint: { 'line-color': T('boundary-halo', 'line-color', 'bound'), 'line-width': 4.5, 'line-opacity': 0.16 } },
+      { id: 'boundary', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['all', ['>=', ['get', 'admin_level'], 6], ['<=', ['get', 'admin_level'], 8]], paint: { 'line-color': T('boundary', 'line-color', 'bound'), 'line-width': 1.35, 'line-dasharray': [1.5, 3], 'line-opacity': 0.9 } },
+      { id: 'building-outline', type: 'line', source: 'omt', 'source-layer': 'building', minzoom: 13.5, paint: { 'line-color': T('building-outline', 'line-color', 'bldgLine'), 'line-width': 0.7, 'line-opacity': 0.7 } },
       {
         id: 'buildings',
         type: 'fill-extrusion',
@@ -1405,16 +1471,17 @@ function buildStyle(s) {
           'fill-extrusion-color': bldgColorExpr(s),
           'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-vertical-gradient': true,
           'fill-extrusion-opacity': 0.96,
         },
       },
       { id: 'road-name', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 14, layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 11 },
-        paint: { 'text-color': T('road-name', 'text-color', 'text'), 'text-halo-color': T('road-name', 'text-halo-color', 'halo'), 'text-halo-width': 1.4 } },
-      { id: 'water-name', type: 'symbol', source: 'omt', 'source-layer': 'water_name', layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-letter-spacing': 0.2 },
+        paint: { 'text-color': T('road-name', 'text-color', 'text'), 'text-halo-color': T('road-name', 'text-halo-color', 'halo'), 'text-halo-width': 1.5 } },
+      { id: 'water-name', type: 'symbol', source: 'omt', 'source-layer': 'water_name', layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-letter-spacing': 0.22 },
         paint: { 'text-color': T('water-name', 'text-color', 'wtext') } },
       { id: 'place', type: 'symbol', source: 'omt', 'source-layer': 'place', filter: ['match', ['get', 'class'], ['city', 'town', 'village', 'suburb', 'neighbourhood'], true, false],
         layout: { 'text-field': ['get', 'name'], 'text-font': bold, 'text-size': ['match', ['get', 'class'], ['city', 'town'], 15, 12], 'text-transform': 'uppercase', 'text-letter-spacing': 0.08 },
-        paint: { 'text-color': T('place', 'text-color', 'text'), 'text-halo-color': T('place', 'text-halo-color', 'halo'), 'text-halo-width': 1.6 } },
+        paint: { 'text-color': T('place', 'text-color', 'text'), 'text-halo-color': T('place', 'text-halo-color', 'halo'), 'text-halo-width': 1.7 } },
     ],
   };
 }
@@ -1619,51 +1686,93 @@ let camPaused = false;
 let acFilter = 'all';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function icon(draw, size = 44) {
+function icon(draw, size = 72) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d');
   x.translate(size / 2, size / 2);
+  x.scale(size / 48, size / 48);
   draw(x);
   return x.getImageData(0, 0, size, size);
 }
 function planeIcon(fill) {
   return icon((x) => {
-    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
+    x.save();
+    x.shadowColor = 'rgba(0,0,0,0.34)';
+    x.shadowBlur = 4;
+    x.shadowOffsetY = 2;
+    x.fillStyle = fill;
+    x.strokeStyle = '#ffffff';
+    x.lineWidth = 1.9;
+    x.lineJoin = 'round';
     x.beginPath();
-    x.moveTo(0, -18); x.lineTo(3, -8); x.lineTo(18, 3); x.lineTo(18, 7); x.lineTo(3, 3);
-    x.lineTo(2, 12); x.lineTo(7, 16); x.lineTo(7, 18); x.lineTo(0, 16);
-    x.lineTo(-7, 18); x.lineTo(-7, 16); x.lineTo(-2, 12); x.lineTo(-3, 3);
-    x.lineTo(-18, 7); x.lineTo(-18, 3); x.lineTo(-3, -8); x.closePath();
-    x.stroke(); x.fill();
+    x.moveTo(0, -19);
+    x.quadraticCurveTo(2.6, -13, 2.8, -7);
+    x.lineTo(18.5, 2.5);
+    x.lineTo(18.5, 6);
+    x.lineTo(2.8, 1.8);
+    x.lineTo(2.2, 11.5);
+    x.lineTo(7.5, 15.5);
+    x.lineTo(7.5, 17.8);
+    x.lineTo(0, 15.6);
+    x.lineTo(-7.5, 17.8);
+    x.lineTo(-7.5, 15.5);
+    x.lineTo(-2.2, 11.5);
+    x.lineTo(-2.8, 1.8);
+    x.lineTo(-18.5, 6);
+    x.lineTo(-18.5, 2.5);
+    x.lineTo(-2.8, -7);
+    x.quadraticCurveTo(-2.6, -13, 0, -19);
+    x.closePath();
+    x.stroke();
+    x.fill();
+    x.restore();
   });
 }
 function heliIcon(fill) {
   return icon((x) => {
-    x.strokeStyle = '#fff'; x.lineWidth = 5;
-    x.beginPath(); x.moveTo(-15, -15); x.lineTo(15, 15); x.moveTo(15, -15); x.lineTo(-15, 15); x.stroke();
-    x.strokeStyle = fill; x.lineWidth = 2.5; x.stroke();
-    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2;
-    x.beginPath(); x.ellipse(0, -2, 5, 9, 0, 0, Math.PI * 2); x.stroke(); x.fill();
-    x.fillRect(-1.5, 6, 3, 13);
+    // Translucent rotor disc
+    x.fillStyle = 'rgba(255,255,255,0.22)';
+    x.beginPath(); x.arc(0, -2, 16, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#ffffff'; x.lineWidth = 4.2; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(-14, -14); x.lineTo(14, 10); x.moveTo(14, -14); x.lineTo(-14, 10); x.stroke();
+    x.strokeStyle = fill; x.lineWidth = 2.1; x.stroke();
+    x.save();
+    x.shadowColor = 'rgba(0,0,0,0.32)'; x.shadowBlur = 3; x.shadowOffsetY = 1.5;
+    x.fillStyle = fill; x.strokeStyle = '#ffffff'; x.lineWidth = 1.8;
+    x.beginPath(); x.ellipse(0, -2, 4.6, 8.5, 0, 0, Math.PI * 2); x.stroke(); x.fill();
+    x.fillRect(-1.4, 6, 2.8, 12.5);
+    x.fillRect(-4.5, 16, 9, 2.2);
+    x.restore();
   });
 }
 function boatIcon(fill) {
   return icon((x) => {
-    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2.2; x.lineJoin = 'round';
+    x.save();
+    x.shadowColor = 'rgba(0,0,0,0.32)'; x.shadowBlur = 3; x.shadowOffsetY = 1.5;
+    x.fillStyle = fill; x.strokeStyle = '#ffffff'; x.lineWidth = 2; x.lineJoin = 'round';
     x.beginPath();
-    x.moveTo(0, -15); x.lineTo(7, -3); x.lineTo(6, 13); x.lineTo(-6, 13); x.lineTo(-7, -3); x.closePath();
+    x.moveTo(0, -16); x.quadraticCurveTo(7.5, -5, 6.2, 13.5); x.lineTo(-6.2, 13.5); x.quadraticCurveTo(-7.5, -5, 0, -16); x.closePath();
     x.stroke(); x.fill();
+    x.restore();
   });
 }
 function busHeadingIcon(fill) {
   return icon((x) => {
-    // Directional pointer ring extending ahead of the bus route badge
-    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
+    x.fillStyle = fill; x.strokeStyle = '#ffffff'; x.lineWidth = 2; x.lineJoin = 'round';
     x.beginPath();
     x.moveTo(0, -21); x.lineTo(6.5, -11); x.lineTo(-6.5, -11); x.closePath();
     x.stroke(); x.fill();
-  }, 48);
+  });
+}
+function flowChevronIcon(stroke) {
+  return icon((x) => {
+    x.strokeStyle = stroke; x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(-8, 4); x.lineTo(0, -5); x.lineTo(8, 4);
+    x.moveTo(-6, 12); x.lineTo(0, 5); x.lineTo(6, 12);
+    x.stroke();
+  }, 54);
 }
 
 function parseHashState() {
@@ -1737,6 +1846,7 @@ function initMap() {
     bearing: cam.bearing,
     minZoom: 11.2,
     maxZoom: 18.5,
+    maxPitch: 74,
     maxBounds: [[-74.16, 40.68], [-73.80, 40.96]],
     attributionControl: false,
   });
@@ -1758,21 +1868,38 @@ function initMap() {
   map.on('load', () => {
     feed('map', 'live', 'live');
     $('welcome').classList.add('gone');
-    map.addImage('plane', planeIcon('#1f2a30'), { pixelRatio: 2 });
-    map.addImage('plane-low', planeIcon('#c9541b'), { pixelRatio: 2 });
-    map.addImage('plane-night', planeIcon('#e6ebee'), { pixelRatio: 2 });
-    map.addImage('plane-em', planeIcon('#d7261e'), { pixelRatio: 2 });
-    map.addImage('heli', heliIcon('#6a2d91'), { pixelRatio: 2 });
-    map.addImage('heli-night', heliIcon('#c58af9'), { pixelRatio: 2 });
-    map.addImage('heli-em', heliIcon('#d7261e'), { pixelRatio: 2 });
-    map.addImage('boat', boatIcon('#0b7a55'), { pixelRatio: 2 });
-    map.addImage('boat-night', boatIcon('#6fcf97'), { pixelRatio: 2 });
-    map.addImage('bus-dir', busHeadingIcon('#0f5fa8'), { pixelRatio: 2 });
-    map.addImage('bus-dir-night', busHeadingIcon('#4da3f5'), { pixelRatio: 2 });
+    try { map.setTerrain({ source: 'terrainDem', exaggeration: 1.5 }); } catch (e) {}
+    map.addImage('plane', planeIcon('#1c2832'), { pixelRatio: 3 });
+    map.addImage('plane-low', planeIcon('#c9541b'), { pixelRatio: 3 });
+    map.addImage('plane-night', planeIcon('#eaf0f5'), { pixelRatio: 3 });
+    map.addImage('plane-em', planeIcon('#d7261e'), { pixelRatio: 3 });
+    map.addImage('heli', heliIcon('#6a2d91'), { pixelRatio: 3 });
+    map.addImage('heli-night', heliIcon('#c58af9'), { pixelRatio: 3 });
+    map.addImage('heli-em', heliIcon('#d7261e'), { pixelRatio: 3 });
+    map.addImage('boat', boatIcon('#0b7a55'), { pixelRatio: 3 });
+    map.addImage('boat-night', boatIcon('#6fcf97'), { pixelRatio: 3 });
+    map.addImage('bus-dir', busHeadingIcon('#0f5fa8'), { pixelRatio: 3 });
+    map.addImage('bus-dir-night', busHeadingIcon('#4da3f5'), { pixelRatio: 3 });
+    map.addImage('flow-day', flowChevronIcon('rgba(255,255,255,0.48)'), { pixelRatio: 2 });
+    map.addImage('flow-night', flowChevronIcon('rgba(126,196,226,0.36)'), { pixelRatio: 2 });
 
     const empty = { type: 'FeatureCollection', features: [] };
     map.addSource('ring', { type: 'geojson', data: circleGeoJSON(CENTER, RADIUS_NM) });
-    for (const id of ['extras', 'quakes', 'trails', 'bus-trails', 'selected-ring', 'buses', 'vessels', 'aircraft-shadow', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['current-flow', 'extras', 'quakes', 'trails', 'bus-trails', 'selected-ring', 'buses', 'vessels', 'aircraft-shadow', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+
+    map.addLayer({
+      id: 'current-flow',
+      type: 'symbol',
+      source: 'current-flow',
+      layout: {
+        'icon-image': ['get', 'icon'],
+        'icon-rotate': ['get', 'dir'],
+        'icon-rotation-alignment': 'map',
+        'icon-pitch-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-size': 0.9,
+      },
+    }, 'water-name');
 
     map.addLayer({
       id: 'ring',
@@ -2010,6 +2137,13 @@ function applySky(force) {
     color: next === 'dusk' ? '#ffd5a8' : '#ffffff',
   });
 
+  if (map.getLayer('palisades-hillshade')) {
+    map.setPaintProperty('palisades-hillshade', 'hillshade-illumination-direction', Math.round(s.az));
+  }
+  if (typeof map.setSky === 'function') {
+    try { map.setSky(PAL[next].sky); } catch (e) {}
+  }
+
   if (next === sky && !force) return;
   sky = next;
   document.documentElement.dataset.sky = sky;
@@ -2024,6 +2158,7 @@ function applySky(force) {
   if (map.getLayer('buildings')) {
     map.setPaintProperty('buildings', 'fill-extrusion-color', bldgColorExpr(sky));
   }
+  redrawCurrentFlow();
   redrawAircraftLayer();
   redrawBusesLayer();
   redrawVesselsLayer();
@@ -2645,10 +2780,11 @@ function redrawAircraftLayer() {
       },
     });
     if (typeof a.alt_baro === 'number' && a.alt_baro > 0) {
-      const rad = Math.max(8, Math.min(20, 8 + (a.alt_baro / 15000) * 12));
+      const rad = Math.max(7, Math.min(18, 7 + (a.alt_baro / 16000) * 11));
+      const altScale = Math.min(0.0024, (a.alt_baro / 12000) * 0.0018);
       shadows.push({
         type: 'Feature',
-        geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
+        geometry: { type: 'Point', coordinates: [a.lon + altScale * 0.85, a.lat - altScale * 0.55] },
         properties: { rad, color },
       });
     }
@@ -3250,6 +3386,32 @@ function renderTideSparkline(hourlyPreds, nowEastern, curVal) {
   svg.removeAttribute('hidden');
 }
 
+let latestCurrentDir = null;
+const HUDSON_FLOW_PTS = [
+  [-73.9885, 40.799],
+  [-73.9810, 40.809],
+  [-73.9735, 40.819],
+  [-73.9665, 40.829],
+  [-73.9600, 40.839],
+  [-73.9545, 40.848],
+];
+function redrawCurrentFlow() {
+  if (!map || !map.getSource('current-flow')) return;
+  if (latestCurrentDir == null) {
+    map.getSource('current-flow').setData({ type: 'FeatureCollection', features: [] });
+    return;
+  }
+  const iconName = sky === 'night' ? 'flow-night' : 'flow-day';
+  map.getSource('current-flow').setData({
+    type: 'FeatureCollection',
+    features: HUDSON_FLOW_PTS.map((pt) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: pt },
+      properties: { icon: iconName, dir: latestCurrentDir },
+    })),
+  });
+}
+
 let flood = null;
 async function pollTide() {
   const box = $('tide');
@@ -3314,6 +3476,8 @@ async function pollTide() {
       if (Number.isFinite(vel)) {
         const flow = Math.abs(vel) < 0.1 ? 'slack' : vel > 0 ? 'flood ↑ N' : 'ebb ↓ S';
         currentText = `GWB current ${fmt(Math.abs(vel), 1)} kt ${flow}. `;
+        latestCurrentDir = Math.abs(vel) < 0.1 ? null : (vel > 0 ? (Number(best.meanFloodDir) || 20) : (Number(best.meanEbbDir) || 200));
+        redrawCurrentFlow();
       }
     }
 
@@ -3559,7 +3723,10 @@ for (const cb of document.querySelectorAll('input[data-layer]')) {
     const on = cb.checked;
     const vis = on ? 'visible' : 'none';
     const key = cb.dataset.layer;
-    if (key === 'buildings3d' && map && map.getLayer('buildings')) {
+    if (key === 'terrain' && map) {
+      try { map.setTerrain(on ? { source: 'terrainDem', exaggeration: 1.5 } : null); } catch (e) {}
+      if (map.getLayer('palisades-hillshade')) map.setLayoutProperty('palisades-hillshade', 'visibility', vis);
+    } else if (key === 'buildings3d' && map && map.getLayer('buildings')) {
       map.setLayoutProperty('buildings', 'visibility', vis);
     } else if (key === 'radar') {
       radarVisible = on;
