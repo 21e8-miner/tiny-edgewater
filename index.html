@@ -582,6 +582,100 @@
   .tag.cam { background: #1e4d6b; }
   .mk.cam { background: #1e4d6b; font-size: 9.5px; padding: 2px 6px; }
 
+  .legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; font-size: 12px; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .leg-dot { inline-size: 9px; block-size: 9px; border-radius: 50%; flex: none; }
+  .kbd-row { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); margin-block-start: 6px; }
+  kbd {
+    font: 500 11px var(--mono);
+    padding: 1px 5px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper-soft);
+    color: var(--ink);
+  }
+
+  .radar-list { list-style: none; margin: 0; padding: 0 6px 0 0; max-block-size: 240px; overflow: auto; }
+  .radar-list li:not(:first-child) { border-block-start: 1px solid var(--line); }
+  .radar-btn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    inline-size: 100%;
+    text-align: start;
+    background: none;
+    border: 0;
+    padding: 6px 6px 6px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .radar-btn:hover { background: color-mix(in oklab, var(--river) 10%, transparent); }
+  .radar-btn .rl-main { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 5px; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .radar-btn .rl-meta { font: 500 11.5px var(--mono); color: var(--muted); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .radar-btn .rl-sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+
+  .gwb-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 6px 0;
+  }
+  .gwb-row:not(:first-child) { border-block-start: 1px solid var(--line); }
+  .gwb-name { font-size: 12.5px; font-weight: 500; }
+  .gwb-mph { font: 600 12.5px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gwb-mph.ok { color: var(--ok); }
+  .gwb-mph.warn { color: var(--warn); }
+  .gwb-mph.crit { color: var(--crit); }
+  .gwb-sub { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+
+  dialog#camWall {
+    inline-size: min(980px, calc(100% - 28px));
+    max-block-size: min(88dvh, 760px);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  dialog#camWall::backdrop { background: rgba(12, 18, 24, 0.62); backdrop-filter: blur(3px); }
+  .wall-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line);
+  }
+  .wall-head h2 { font: 700 18px/1.2 var(--display); margin: 0; }
+  .wall-controls { display: flex; align-items: center; gap: 8px; }
+  .wall-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 10px;
+    padding: 12px 16px 16px;
+    overflow-y: auto;
+    max-block-size: calc(min(88dvh, 760px) - 62px);
+  }
+  .wall-tile {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--paper-soft);
+    padding: 0;
+    text-align: start;
+    cursor: pointer;
+  }
+  .wall-tile:hover { border-color: var(--river); }
+  .wall-tile img { display: block; inline-size: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #10161c; }
+  .wall-tile .wt-cap { padding: 6px 9px; display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
+  .wall-tile .wt-cap b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wall-tile .wt-cap span { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+
   #alerts .al { margin-block-start: 6px; }
   #alerts .al b { display: block; }
 
@@ -801,11 +895,33 @@
     </details>
 
     <details>
+      <summary>In range now <span id="inRangeCount" class="pill wait">0</span></summary>
+      <div class="sec">
+        <p>Live aircraft, buses, and Hudson vessels sorted closest to Edgewater. Select any row to locate and follow.</p>
+        <ul id="radarList" class="radar-list" role="list">
+          <li><p>Waiting for live positions…</p></li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
       <summary>Live cameras</summary>
       <div class="sec">
         <p>Live NYC DOT traffic cameras across the Hudson River and George Washington Bridge approaches (refreshes every 2.5s when opened).</p>
+        <div class="btn-row" style="margin-block:0 8px">
+          <button id="openWallBtn" class="btn" type="button">Open 6-camera wall</button>
+        </div>
         <div id="camList"></div>
         <p class="sec-note">For NJ highway cameras (Route 4, I-95, Palisades approaches), see <a href="https://511nj.org/camera" target="_blank" rel="noopener">511NJ Cameras</a>.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Crossings &amp; GWB traffic</summary>
+      <div class="sec">
+        <p>Live NYC DOT roadway speed sensors on the George Washington Bridge approaches and Henry Hudson Parkway.</p>
+        <div id="gwbTraffic"><p>Checking NYC DOT traffic sensors…</p></div>
+        <p class="sec-note">NY Waterway Edgewater ferry: <span id="ferryQuickStatus">–</span> · <a href="https://www.nywaterway.com/EdgewaterRoute.aspx" target="_blank" rel="noopener">Timetable</a></p>
       </div>
     </details>
 
@@ -868,6 +984,24 @@
           <div class="radar-bar">
             <button id="radarPlay" class="icon-btn" type="button" aria-pressed="false">Animate 2h radar</button>
             <span id="radarTime">Radar loading…</span>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Legend &amp; shortcuts</span>
+          <div class="legend-grid">
+            <span class="leg-item"><span class="leg-dot" style="background:#c9541b"></span>&lt; 3,000 ft</span>
+            <span class="leg-item"><span class="leg-dot" style="background:#235c75"></span>3k–10k ft</span>
+            <span class="leg-item"><span class="leg-dot" style="background:#6a2d91"></span>Helicopter</span>
+            <span class="leg-item"><span class="leg-dot" style="background:#0f5fa8"></span>NJ Transit bus</span>
+            <span class="leg-item"><span class="leg-dot" style="background:#0b7a55"></span>Hudson vessel</span>
+            <span class="leg-item"><span class="leg-dot" style="background:#d7261e"></span>Emergency</span>
+          </div>
+          <div class="kbd-row">
+            <span><kbd>/</kbd> Search</span>
+            <span><kbd>C</kbd> Cams</span>
+            <span><kbd>R</kbd> Reset</span>
+            <span><kbd>L</kbd> Sky</span>
+            <span><kbd>T</kbd> TV</span>
           </div>
         </div>
       </div>
@@ -935,7 +1069,8 @@
           <dt>Aircraft</dt><dd>adsb.fi, adsb.lol, OpenSky Network</dd>
           <dt>Buses</dt><dd>NJ Transit MyBusNow</dd>
           <dt>Traffic cameras</dt><dd>NYC DOT Traffic Management Center (webcams.nyctmc.org)</dd>
-          <dt>Airport status</dt><dd>FAA National Airspace System (TEB, LGA, EWR, JFK)</dd>
+          <dt>GWB traffic speeds</dt><dd>NYC DOT Real-Time Traffic Speeds (NYC Open Data)</dd>
+          <dt>Airport status &amp; METAR</dt><dd>FAA NAS Status &amp; AviationWeather.gov (TEB, LGA, EWR, JFK)</dd>
           <dt>Weather, alerts</dt><dd>National Weather Service</dd>
           <dt>Weather radar</dt><dd>RainViewer live precipitation mosaic</dd>
           <dt>Tide &amp; water</dt><dd>NOAA CO-OPS station 8518750 (The Battery) &amp; HUR0611 currents (GWB)</dd>
@@ -1018,6 +1153,18 @@
   <span id="tvAlert"></span>
   <button id="tvOff" class="btn" type="button">Exit TV mode</button>
 </div>
+
+<dialog id="camWall" closedby="any" aria-labelledby="camWallTitle">
+  <div class="wall-head">
+    <h2 id="camWallTitle">Live Hudson &amp; GWB Camera Wall</h2>
+    <div class="wall-controls">
+      <span id="wallStamp" class="age">Live · refreshing every 3s</span>
+      <button id="wallPause" class="icon-btn" type="button">Pause</button>
+      <button id="wallClose" class="icon-btn" type="button" aria-label="Close camera wall">Close ×</button>
+    </div>
+  </div>
+  <div id="wallGrid" class="wall-grid"></div>
+</dialog>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
@@ -1278,8 +1425,9 @@ const FEEDS = {
   aircraft: { name: 'Aircraft (ADS-B)', d: 'Within 5 nm — streamed every 3s via relay', relay: true },
   buses:    { name: 'NJ Transit buses', d: 'MyBusNow local routes via relay', relay: true },
   vessels:  { name: 'Hudson vessels (AIS)', d: 'Live boats & ferries via optional AISSTREAM_API_KEY', relay: true },
-  airports: { name: 'FAA airport status', d: 'TEB, LGA, EWR, JFK delays & ground stops via relay', relay: true },
+  airports: { name: 'FAA airport status', d: 'TEB, LGA, EWR, JFK delays & METAR via relay', relay: true },
   cameras:  { name: 'Traffic cameras', d: 'NYC DOT live snapshots across Hudson & GWB ramps' },
+  gwb:      { name: 'GWB & HHP traffic', d: 'NYC DOT live roadway speed sensors (MPH)' },
   radar:    { name: 'Weather radar', d: 'RainViewer live precipitation mosaic' },
   wx:       { name: 'Conditions & forecast', d: 'Nearest National Weather Service station + 6h forecast' },
   alerts:   { name: 'Weather alerts', d: 'Active NWS alerts for Edgewater' },
@@ -2050,6 +2198,114 @@ async function pollCameras() {
   }
 }
 
+/* ---------- 6-Camera Wall Modal Dialog ---------- */
+const camWall = $('camWall');
+let wallTimer = null;
+let wallPaused = false;
+
+function wallCameras() {
+  return cameraList.slice(0, 6);
+}
+
+function refreshWallFrames() {
+  if (!camWall.open || wallPaused || document.hidden) return;
+  const ts = Date.now();
+  for (const img of $('wallGrid').querySelectorAll('img[data-src]')) {
+    const base = img.dataset.src;
+    img.src = base + (base.includes('?') ? '&' : '?') + 't=' + ts;
+  }
+  $('wallStamp').textContent = 'Live · ' + clockSec(ts);
+}
+
+function openCamWall() {
+  const grid = $('wallGrid');
+  grid.textContent = '';
+  wallPaused = false;
+  $('wallPause').textContent = 'Pause';
+  const ts = Date.now();
+  for (const c of wallCameras()) {
+    const img = el('img', { alt: 'Live traffic camera: ' + c.name, src: c.imageUrl + '?t=' + ts });
+    img.dataset.src = c.imageUrl;
+    const tile = el('button', { className: 'wall-tile', type: 'button' },
+      img,
+      el('div', { className: 'wt-cap' }, el('b', { textContent: c.name }), el('span', { textContent: fmt(c.distMi, 1) + ' mi' }))
+    );
+    tile.addEventListener('click', () => {
+      closeCamWall();
+      selectCamera(c, true);
+    });
+    grid.append(tile);
+  }
+  $('wallStamp').textContent = 'Live · ' + clockSec(ts);
+  if (typeof camWall.showModal === 'function') camWall.showModal();
+  else camWall.setAttribute('open', '');
+  clearInterval(wallTimer);
+  wallTimer = setInterval(refreshWallFrames, 3000);
+}
+
+function closeCamWall() {
+  clearInterval(wallTimer);
+  wallTimer = null;
+  if (camWall.open && typeof camWall.close === 'function') camWall.close();
+  else camWall.removeAttribute('open');
+}
+
+$('openWallBtn').addEventListener('click', openCamWall);
+$('wallClose').addEventListener('click', closeCamWall);
+$('wallPause').addEventListener('click', () => {
+  wallPaused = !wallPaused;
+  $('wallPause').textContent = wallPaused ? 'Resume' : 'Pause';
+  if (!wallPaused) refreshWallFrames();
+});
+camWall.addEventListener('close', () => { clearInterval(wallTimer); wallTimer = null; });
+// Backdrop click fallback for browsers without closedby="any"
+camWall.addEventListener('click', (e) => { if (e.target === camWall) closeCamWall(); });
+
+/* ---------- Live GWB & Henry Hudson Pkwy Traffic Speeds (NYC Open Data, direct CORS) ---------- */
+async function pollGwbTraffic() {
+  const box = $('gwbTraffic');
+  $('ferryQuickStatus').textContent = ferryServiceStatus();
+  try {
+    const where = encodeURIComponent("link_name like '%Henry Hudson%' OR link_name like '%GWB%' OR link_name like '%George Washington%'");
+    const u = `https://data.cityofnewyork.us/resource/i4gi-tjb9.json?$where=${where}&$order=data_as_of%20DESC&$limit=24`;
+    const rows = await getJSON(u, {}, 10000);
+    if (!Array.isArray(rows)) throw new Error('unexpected traffic payload');
+    const seen = new Set();
+    const fresh = [];
+    for (const r of rows) {
+      const mph = parseFloat(r.speed);
+      const name = String(r.link_name || '').trim();
+      if (!name || !Number.isFinite(mph) || mph <= 0 || seen.has(name)) continue;
+      seen.add(name);
+      fresh.push({ name, mph, asOf: r.data_as_of });
+      if (fresh.length >= 6) break;
+    }
+    box.textContent = '';
+    if (!fresh.length) {
+      box.append(el('p', { textContent: 'No active non-zero GWB / Henry Hudson speed readings reported right now.' }));
+      feed('gwb', 'live', 'live', 'No active speed readings');
+      return;
+    }
+    for (const item of fresh) {
+      const cls = item.mph >= 30 ? 'ok' : item.mph >= 15 ? 'warn' : 'crit';
+      const flow = item.mph >= 30 ? 'Free flow' : item.mph >= 15 ? 'Moderate' : 'Slow';
+      const when = item.asOf ? clock(item.asOf) : '';
+      box.append(
+        el('div', { className: 'gwb-row' },
+          el('span', { className: 'gwb-name', textContent: item.name }),
+          el('span', { className: 'gwb-mph ' + cls, textContent: fmt(item.mph, 0) + ' mph' }),
+          el('span', { className: 'gwb-sub', textContent: flow + (when ? ' · sensor ' + when : '') })
+        )
+      );
+    }
+    feed('gwb', 'live', 'live', `${fresh.length} sensors · top ${fmt(fresh[0].mph, 0)} mph`);
+  } catch (e) {
+    box.textContent = '';
+    box.append(el('p', { textContent: 'NYC DOT traffic speed feed unavailable: ' + e.message }));
+    feed('gwb', 'err', 'error', e.message);
+  }
+}
+
 /* ---------- Watchlist alerts (user-configured, sound & desktop opt-in) ---------- */
 const WATCH_KEY = 'tinyEdgewater.watch.v1';
 let watch = { heli: true, emerg: true, nws: true, faa: false, sound: false };
@@ -2657,6 +2913,8 @@ function selectAirport(ap) {
   } else {
     rows.push(['Delays', 'No FAA NAS ground stops or delays reported']);
   }
+  if (ap.fltCat) rows.push(['Flight category', ap.fltCat]);
+  if (ap.rawOb) rows.push(['METAR', ap.rawOb]);
   if (faaData && faaData.updateTime) rows.push(['FAA updated', faaData.updateTime]);
   show({
     kind: 'airport',
@@ -2708,7 +2966,66 @@ async function pollAirports() {
   }
 }
 
+function renderRadarList() {
+  const ul = $('radarList');
+  const pill = $('inRangeCount');
+  const items = [];
+  for (const [hex, p] of planes) {
+    const a = p.a;
+    if (!matchesAircraftFilter(a)) continue;
+    const dist = milesBetween(CENTER, [a.lon, a.lat]);
+    items.push({
+      dist,
+      tag: isEmerg(a) ? ['EMERG', 'fire'] : isHeli(a) ? ['HELI', 'aid'] : ['AIR', 'gov'],
+      title: (a.flight || a.r || hex).trim(),
+      meta: `${fmt(dist, 1)} mi`,
+      sub: [a.t || a.desc || 'Aircraft', altText(a) + trendArrow(a.baro_rate), a.gs != null ? fmt(a.gs) + ' kt' : ''].filter(Boolean).join(' · '),
+      fn: () => selectAircraft(hex),
+    });
+  }
+  for (const b of busList) {
+    const dist = milesBetween(CENTER, [b.lon, b.lat]);
+    items.push({
+      dist,
+      tag: ['BUS ' + b.route, 'police'],
+      title: b.headsign || ('NJ Transit ' + b.route),
+      meta: `${fmt(dist, 1)} mi`,
+      sub: [b.direction, b.destination, '#' + b.id].filter(Boolean).join(' · '),
+      fn: () => selectBus(b.id),
+    });
+  }
+  for (const v of vesselList) {
+    const dist = milesBetween(CENTER, [v.lon, v.lat]);
+    items.push({
+      dist,
+      tag: ['VESSEL', 'hospital'],
+      title: v.name,
+      meta: `${fmt(dist, 1)} mi`,
+      sub: [v.shipType, v.sog != null ? fmt(v.sog, 1) + ' kt' : ''].filter(Boolean).join(' · '),
+      fn: () => selectVessel(v.mmsi),
+    });
+  }
+  items.sort((a, b) => a.dist - b.dist);
+  pill.textContent = String(items.length);
+  pill.className = 'pill ' + (items.length ? 'live' : 'wait');
+  ul.textContent = '';
+  if (!items.length) {
+    ul.append(el('li', {}, el('p', { textContent: relayBase === null ? 'Connect the relay to see live aircraft, buses, and vessels sorted by distance.' : 'Nothing matching the current filter in range.' })));
+    return;
+  }
+  for (const it of items.slice(0, 35)) {
+    const btn = el('button', { className: 'radar-btn', type: 'button' },
+      el('span', { className: 'rl-main' }, el('span', { className: 'tag ' + it.tag[1], textContent: it.tag[0] }), it.title),
+      el('span', { className: 'rl-meta', textContent: it.meta }),
+      el('span', { className: 'rl-sub', textContent: it.sub })
+    );
+    btn.addEventListener('click', it.fn);
+    ul.append(el('li', {}, btn));
+  }
+}
+
 function motion() {
+  renderRadarList();
   const box = $('traffic'), em = [...planes.values()].filter((p) => isEmerg(p.a));
   if (relayBase === null) {
     box.className = 'card read warn';
@@ -3312,6 +3629,7 @@ $('refreshFeeds').addEventListener('click', async () => {
   pollRadar();
   pollAirQuality();
   pollQuakes();
+  pollGwbTraffic();
   loadExtras();
   if (relayBase === null) await findRelay();
   if (relayBase !== null) {
@@ -3412,10 +3730,33 @@ function tv(on) {
 $('tvOn').addEventListener('click', () => tv(true));
 $('tvOff').addEventListener('click', () => tv(false));
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (document.body.classList.contains('tv')) tv(false);
-  else if (!$('detail').hidden) closeDetail();
-  else if ($('results').childElementCount) { $('results').textContent = ''; }
+  if (e.key === 'Escape') {
+    if (camWall.open) closeCamWall();
+    else if (document.body.classList.contains('tv')) tv(false);
+    else if (!$('detail').hidden) closeDetail();
+    else if ($('results').childElementCount) { $('results').textContent = ''; }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+  if (e.key === '/') {
+    e.preventDefault();
+    if (document.body.classList.contains('min')) setMobileMenuOpen(true);
+    $('search').focus();
+  } else if (e.key === 'c' || e.key === 'C') {
+    camWall.open ? closeCamWall() : openCamWall();
+  } else if (e.key === 'r' || e.key === 'R') {
+    $('resetBtn').click();
+  } else if (e.key === 't' || e.key === 'T') {
+    tv(!document.body.classList.contains('tv'));
+  } else if (e.key === 'l' || e.key === 'L') {
+    const order = ['auto', 'day', 'dusk', 'night'];
+    skyMode = order[(order.indexOf(skyMode) + 1) % order.length];
+    updateSkyButtons();
+    applySky(true);
+    showToast('Lighting: ' + (skyMode === 'auto' ? 'Live sun' : skyMode));
+  }
 });
 
 setInterval(() => {
@@ -3433,6 +3774,7 @@ async function startFeeds() {
   every(120000, pollAlerts);
   every(300000, pollTide);
   every(300000, pollRadar);
+  every(180000, pollGwbTraffic);
   every(600000, pollAirQuality);
   every(300000, pollQuakes);
   every(60000, () => applySky(false));

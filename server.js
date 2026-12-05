@@ -43,7 +43,7 @@ const AIRPORTS = [
   ['EWR', 'Newark'],
   ['JFK', 'JFK'],
 ];
-const UA = 'TinyEdgewater/2.3 (personal local relay; +https://github.com/21e8-miner/tiny-edgewater)';
+const UA = 'TinyEdgewater/2.4 (personal local relay; +https://github.com/21e8-miner/tiny-edgewater)';
 const STARTED_AT = Date.now();
 
 function openskyUrl() {
@@ -559,9 +559,34 @@ function parseFaaStatus(xml, fetchedAt = Date.now()) {
 }
 
 async function airports() {
-  const xml = await getText('https://nasstatus.faa.gov/api/airport-status-information', 8000);
+  const [xml, metarRaw] = await Promise.all([
+    getText('https://nasstatus.faa.gov/api/airport-status-information', 8000),
+    getText('https://aviationweather.gov/api/data/metar?ids=KTEB,KLGA,KEWR,KJFK&format=json', 9000).catch(() => ''),
+  ]);
   if (!/<AIRPORT_STATUS_INFORMATION\b/i.test(xml)) throw new Error('FAA NAS returned unexpected payload');
-  return parseFaaStatus(xml);
+  const data = parseFaaStatus(xml);
+  if (metarRaw && metarRaw.trim().startsWith('[')) {
+    try {
+      const list = JSON.parse(metarRaw);
+      const byIata = new Map();
+      for (const m of list) {
+        if (m && typeof m.icaoId === 'string' && m.icaoId.length === 4) {
+          byIata.set(m.icaoId.slice(1), {
+            fltCat: m.fltCat || '',
+            rawOb: m.rawOb || '',
+            wspd: m.wspd ?? null,
+            wgst: m.wgst ?? null,
+            visib: m.visib ?? null,
+          });
+        }
+      }
+      for (const ap of data.airports) {
+        const m = byIata.get(ap.code);
+        if (m) Object.assign(ap, m);
+      }
+    } catch (e) {}
+  }
+  return data;
 }
 
 async function cameras() {
@@ -813,7 +838,7 @@ function createServer(handlers = {}) {
           {
             ok: true,
             service: 'tiny-edgewater-relay',
-            version: '2.3.0',
+            version: '2.4.0',
             stream: true,
             aisConfigured: Boolean((process.env.AISSTREAM_API_KEY || '').trim()),
             njtOfficial: Boolean((process.env.NJT_USERNAME && process.env.NJT_PASSWORD) || process.env.NJT_GTFS_RT_URL),
@@ -888,7 +913,7 @@ if (require.main === module) {
   startAisStream();
   const server = createServer();
   server.listen(PORT, HOST, () => {
-    console.log(`Tiny Edgewater relay v2.3 is running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
+    console.log(`Tiny Edgewater relay v2.4 is running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
     console.log('Live SSE stream active at /api/stream (aircraft, buses, vessels, FAA). Press Ctrl+C to stop.');
   });
   const shutdown = () => {

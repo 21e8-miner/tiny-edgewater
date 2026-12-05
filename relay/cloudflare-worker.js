@@ -179,7 +179,10 @@ async function fetchBuses() {
 }
 
 async function fetchAirports() {
-  const xml = await getText('https://nasstatus.faa.gov/api/airport-status-information', 8000);
+  const [xml, metarRaw] = await Promise.all([
+    getText('https://nasstatus.faa.gov/api/airport-status-information', 8000),
+    getText('https://aviationweather.gov/api/data/metar?ids=KTEB,KLGA,KEWR,KJFK&format=json', 6000).catch(() => ''),
+  ]);
   const updateTime = xmlTag(xml, 'Update_Time');
   const map = new Map(AIRPORTS.map(([code, name]) => [code, { code, name, status: 'normal', events: [] }]));
   const rank = { normal: 0, delay: 1, ground_delay: 2, ground_stop: 3, closed: 4 };
@@ -200,6 +203,14 @@ async function fetchAirports() {
   }
   for (const m of xml.matchAll(/<Airport>([\s\S]*?)<\/Airport>/g)) {
     const b = m[1]; add(xmlTag(b, 'ARPT'), 'closed', { type: 'Closure', reason: xmlTag(b, 'Reason'), detail: xmlTag(b, 'Reopen') ? 'Reopens ' + xmlTag(b, 'Reopen') : '' });
+  }
+  if (metarRaw && metarRaw.trim().startsWith('[')) {
+    try {
+      for (const m of JSON.parse(metarRaw)) {
+        const ap = m && typeof m.icaoId === 'string' ? map.get(m.icaoId.slice(1)) : null;
+        if (ap) Object.assign(ap, { fltCat: m.fltCat || '', rawOb: m.rawOb || '' });
+      }
+    } catch (e) {}
   }
   return { source: 'FAA NAS Status', fetchedAt: Date.now(), updateTime, airports: [...map.values()] };
 }
