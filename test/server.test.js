@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const {
   parseBuses,
   parseFaaStatus,
+  parseAisMessage,
   decodeXml,
   decodeGtfsRtVehicles,
   normalizeAircraftPayload,
@@ -139,10 +140,23 @@ test('parseFaaStatus parses ground stops, ground delays, and arrival/departure d
   assert.equal(byCode.JFK.status, 'normal');
 });
 
+test('parseAisMessage parses AISStream PositionReport and ShipStaticData messages', () => {
+  const pos = parseAisMessage({
+    MetaData: { MMSI: 367000111, ShipName: 'NY WATERWAY FERRY   ', latitude: 40.825, longitude: -73.968 },
+    Message: { PositionReport: { Latitude: 40.8251, Longitude: -73.9682, Sog: 14.2, Cog: 185.4, TrueHeading: 184 } },
+  }, 1000);
+  assert.equal(pos.mmsi, '367000111');
+  assert.equal(pos.name, 'NY WATERWAY FERRY');
+  assert.equal(pos.sog, 14.2);
+  assert.equal(pos.heading, 184);
+  assert.equal(pos.lat, 40.8251);
+});
+
 test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS, and 404/405', async () => {
   const srv = createServer({
     aircraft: async () => ({ source: 'mock', fetchedAt: 1, feedNow: 1, radiusNm: 5, ac: [{ hex: 'abc' }] }),
     buses: async () => ({ source: 'mock', fetchedAt: 1, feedTime: '', routes: ['158'], buses: [], errors: [] }),
+    vessels: async () => ({ source: 'AISStream.io', configured: true, fetchedAt: 1, vessels: [{ mmsi: '1', name: 'FERRY', lat: 40.82, lon: -73.96 }] }),
     airports: async () => ({ source: 'mock', fetchedAt: 1, updateTime: 'now', airports: [{ code: 'TEB', name: 'Teterboro', status: 'normal', events: [] }] }),
     cameras: async () => ({ source: 'mock', fetchedAt: 1, cameras: [{ id: 'c1', name: 'Test Cam', lat: 40.82, lon: -73.95, imageUrl: 'https://example.com/1.jpg' }] }),
     extras: async () => ({ source: 'mock', fetchedAt: 1, elements: [] }),
@@ -174,6 +188,10 @@ test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS,
     const cam = await fetch(base + '/api/cameras');
     assert.equal(cam.status, 200);
     assert.equal((await cam.json()).cameras[0].id, 'c1');
+
+    const vs = await fetch(base + '/api/vessels');
+    assert.equal(vs.status, 200);
+    assert.equal((await vs.json()).vessels[0].name, 'FERRY');
 
     // Verify SSE /api/stream emits hello and aircraft events
     const ctl = new AbortController();

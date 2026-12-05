@@ -124,7 +124,7 @@
     inset-block-start: 12px;
     inline-size: 274px;
     max-inline-size: calc(100% - 24px);
-    max-block-size: calc(100% - 108px);
+    max-block-size: calc(100% - 148px);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -814,6 +814,23 @@
     </details>
 
     <details>
+      <summary>Watchlist alerts</summary>
+      <div class="sec">
+        <p>Highlight real-time events as they occur while this page is open. Sound and desktop notifications are off until you turn them on.</p>
+        <div class="layer-list">
+          <label class="layer-opt"><input type="checkbox" data-watch="heli" checked> Helicopter enters 5 nm range</label>
+          <label class="layer-opt"><input type="checkbox" data-watch="emerg" checked> Emergency squawk (7500 / 7600 / 7700)</label>
+          <label class="layer-opt"><input type="checkbox" data-watch="nws" checked> New NWS weather alert</label>
+          <label class="layer-opt"><input type="checkbox" data-watch="faa"> FAA delay / ground stop (TEB/LGA/EWR/JFK)</label>
+          <label class="layer-opt"><input type="checkbox" data-watch="sound"> Play subtle audio chime</label>
+        </div>
+        <div class="btn-row">
+          <button id="notifyBtn" class="btn" type="button">Enable desktop alerts</button>
+        </div>
+      </div>
+    </details>
+
+    <details>
       <summary>Map view &amp; layers</summary>
       <div class="sec">
         <div class="ctrl-group">
@@ -837,6 +854,7 @@
             <label class="layer-opt"><input type="checkbox" data-layer="aircraft" checked> Aircraft &amp; altitude trails</label>
             <label class="layer-opt"><input type="checkbox" data-layer="ring" checked> 5 nm ADS-B range ring</label>
             <label class="layer-opt"><input type="checkbox" data-layer="buses" checked> NJ Transit buses</label>
+            <label class="layer-opt"><input type="checkbox" data-layer="vessels" checked> Hudson River vessels (AIS)</label>
             <label class="layer-opt"><input type="checkbox" data-layer="cameras" checked> Live traffic cameras</label>
             <label class="layer-opt"><input type="checkbox" data-layer="facilities" checked> Emergency &amp; civic pins</label>
             <label class="layer-opt"><input type="checkbox" data-layer="extras" checked> Hydrants &amp; AEDs (zoom in)</label>
@@ -897,6 +915,7 @@
           <dt>Forecast zone</dt><dd id="tdZone">NJZ104</dd>
           <dt>Ferry</dt><dd>NY Waterway, Edgewater Landing to Port Imperial and Midtown / W. 39th Street</dd>
           <dt>Sun</dt><dd id="tdSun">–</dd>
+          <dt>Daylight</dt><dd id="tdDaylight">–</dd>
           <dt>Website</dt><dd><a href="https://www.edgewaternj.org" target="_blank" rel="noopener">edgewaternj.org</a></dd>
         </dl>
       </div>
@@ -913,7 +932,8 @@
           <dt>Airport status</dt><dd>FAA National Airspace System (TEB, LGA, EWR, JFK)</dd>
           <dt>Weather, alerts</dt><dd>National Weather Service</dd>
           <dt>Weather radar</dt><dd>RainViewer live precipitation mosaic</dd>
-          <dt>Tide &amp; water</dt><dd>NOAA CO-OPS station 8518750, The Battery</dd>
+          <dt>Tide &amp; water</dt><dd>NOAA CO-OPS station 8518750 (The Battery) &amp; HUR0611 currents (GWB)</dd>
+          <dt>Hudson vessels</dt><dd>AISStream.io (when AISSTREAM_API_KEY is configured on relay)</dd>
           <dt>Air quality</dt><dd>Open-Meteo EPA US AQI &amp; PM2.5</dd>
           <dt>Seismic</dt><dd>USGS Earthquake Hazards Program (150 km)</dd>
           <dt>Contacts</dt><dd>Borough of Edgewater website, verified Dec 2026</dd>
@@ -1140,6 +1160,34 @@ function sunPos(date, lat, lng) {
 }
 const skyFor = (alt) => (alt > 6 ? 'day' : alt > -6 ? 'dusk' : 'night');
 
+function nextSunTransitions(nowMs, lat, lng) {
+  // Scan in 10-minute steps over the next 24h and refine crossings to ~1 minute.
+  const step = 10 * 60_000;
+  let prev = sunPos(nowMs, lat, lng).alt;
+  let rise = null, set = null;
+  for (let t = nowMs + step; t <= nowMs + 24 * 3600_000; t += step) {
+    const cur = sunPos(t, lat, lng).alt;
+    if (prev <= -0.833 && cur > -0.833 && !rise) {
+      let lo = t - step, hi = t;
+      for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (sunPos(mid, lat, lng).alt > -0.833) hi = mid; else lo = mid; }
+      rise = hi;
+    } else if (prev >= -0.833 && cur < -0.833 && !set) {
+      let lo = t - step, hi = t;
+      for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (sunPos(mid, lat, lng).alt < -0.833) hi = mid; else lo = mid; }
+      set = hi;
+    }
+    prev = cur;
+    if (rise && set) break;
+  }
+  return { rise, set };
+}
+
+function fmtDuration(ms) {
+  const mins = Math.max(1, Math.round(ms / 60000));
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h ? `${h}h ${m}m` : `${m}m`;
+}
+
 /* ---------- Map style ---------- */
 const PAL = {
   day: {
@@ -1223,12 +1271,13 @@ const FEEDS = {
   map:      { name: 'Map tiles', d: 'OpenStreetMap via OpenFreeMap' },
   aircraft: { name: 'Aircraft (ADS-B)', d: 'Within 5 nm — streamed every 3s via relay', relay: true },
   buses:    { name: 'NJ Transit buses', d: 'MyBusNow local routes via relay', relay: true },
+  vessels:  { name: 'Hudson vessels (AIS)', d: 'Live boats & ferries via optional AISSTREAM_API_KEY', relay: true },
   airports: { name: 'FAA airport status', d: 'TEB, LGA, EWR, JFK delays & ground stops via relay', relay: true },
   cameras:  { name: 'Traffic cameras', d: 'NYC DOT live snapshots across Hudson & GWB ramps' },
   radar:    { name: 'Weather radar', d: 'RainViewer live precipitation mosaic' },
   wx:       { name: 'Conditions & forecast', d: 'Nearest National Weather Service station + 6h forecast' },
   alerts:   { name: 'Weather alerts', d: 'Active NWS alerts for Edgewater' },
-  tide:     { name: 'Hudson tide & water', d: 'NOAA gauge at The Battery (tide, water temp, pressure)' },
+  tide:     { name: 'Hudson tide & currents', d: 'NOAA Battery tide/water temp + GWB current velocity' },
   aqi:      { name: 'Air quality', d: 'Open-Meteo EPA US AQI, PM2.5, ozone' },
   quakes:   { name: 'Regional seismic', d: 'USGS earthquakes within 150 km (past 7 days)' },
   extras:   { name: 'Mapped safety equipment', d: 'Hydrants & AEDs from OpenStreetMap' },
@@ -1387,6 +1436,9 @@ function connectStream() {
         feed('airports', 'err', 'error', d.error || 'unavailable');
       } catch (err) {}
     });
+    sse.addEventListener('vessels', (e) => {
+      try { applyVesselsPayload(JSON.parse(e.data)); } catch (err) {}
+    });
     sse.addEventListener('error', () => {
       if (sse && sse.readyState === 2) {
         closeStream();
@@ -1440,6 +1492,14 @@ function heliIcon(fill) {
     x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2;
     x.beginPath(); x.ellipse(0, -2, 5, 9, 0, 0, Math.PI * 2); x.stroke(); x.fill();
     x.fillRect(-1.5, 6, 3, 13);
+  });
+}
+function boatIcon(fill) {
+  return icon((x) => {
+    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2.2; x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(0, -15); x.lineTo(7, -3); x.lineTo(6, 13); x.lineTo(-6, 13); x.lineTo(-7, -3); x.closePath();
+    x.stroke(); x.fill();
   });
 }
 
@@ -1541,10 +1601,12 @@ function initMap() {
     map.addImage('heli', heliIcon('#6a2d91'), { pixelRatio: 2 });
     map.addImage('heli-night', heliIcon('#c58af9'), { pixelRatio: 2 });
     map.addImage('heli-em', heliIcon('#d7261e'), { pixelRatio: 2 });
+    map.addImage('boat', boatIcon('#0b7a55'), { pixelRatio: 2 });
+    map.addImage('boat-night', boatIcon('#6fcf97'), { pixelRatio: 2 });
 
     const empty = { type: 'FeatureCollection', features: [] };
     map.addSource('ring', { type: 'geojson', data: circleGeoJSON(CENTER, RADIUS_NM) });
-    for (const id of ['extras', 'quakes', 'trails', 'buses', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['extras', 'quakes', 'trails', 'buses', 'vessels', 'aircraft-shadow', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
 
     map.addLayer({
       id: 'ring',
@@ -1598,6 +1660,38 @@ function initMap() {
       paint: { 'text-color': '#fff' },
     });
     map.addLayer({
+      id: 'vessels',
+      type: 'symbol',
+      source: 'vessels',
+      layout: {
+        'icon-image': ['get', 'icon'],
+        'icon-rotate': ['get', 'heading'],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 10,
+        'text-offset': [0, 1.3],
+        'text-anchor': 'top',
+        'text-optional': true,
+      },
+      paint: { 'text-color': PAL[sky].text, 'text-halo-color': PAL[sky].halo, 'text-halo-width': 1.4 },
+    });
+    THEMED.push(['vessels', 'text-color', 'text'], ['vessels', 'text-halo-color', 'halo']);
+    map.addLayer({
+      id: 'aircraft-shadow',
+      type: 'circle',
+      source: 'aircraft-shadow',
+      paint: {
+        'circle-radius': ['get', 'rad'],
+        'circle-color': ['get', 'color'],
+        'circle-opacity': 0.16,
+        'circle-stroke-width': 1,
+        'circle-stroke-color': ['get', 'color'],
+        'circle-stroke-opacity': 0.42,
+      },
+    });
+    map.addLayer({
       id: 'aircraft',
       type: 'symbol',
       source: 'aircraft',
@@ -1633,6 +1727,7 @@ function initMap() {
 
     map.on('click', 'aircraft', (e) => selectAircraft(e.features[0].properties.hex));
     map.on('click', 'buses', (e) => selectBus(e.features[0].properties.id));
+    map.on('click', 'vessels', (e) => selectVessel(e.features[0].properties.mmsi));
     map.on('click', 'quakes', (e) => {
       const p = e.features[0].properties;
       show({
@@ -1658,7 +1753,7 @@ function initMap() {
         src: 'OpenStreetMap node ' + p.osm,
       });
     });
-    for (const l of ['aircraft', 'buses', 'extras', 'quakes']) {
+    for (const l of ['aircraft', 'buses', 'vessels', 'extras', 'quakes']) {
       map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     }
@@ -1685,10 +1780,18 @@ function updateSkyButtons() {
 }
 
 function applySky(force) {
-  const s = sunPos(Date.now(), CENTER[1], CENTER[0]);
+  const now = Date.now();
+  const s = sunPos(now, CENTER[1], CENTER[0]);
   const liveSky = skyFor(s.alt);
   const next = skyMode === 'auto' ? liveSky : skyMode;
   $('tdSun').textContent = (s.alt > 0 ? 'Up, ' : 'Down, ') + fmt(Math.abs(s.alt)) + '° ' + (s.alt > 0 ? 'above' : 'below') + ' the horizon, bearing ' + fmt(s.az) + '°' + (skyMode !== 'auto' ? ' (map preview: ' + skyMode + ')' : '');
+  const tr = nextSunTransitions(now, CENTER[1], CENTER[0]);
+  if (tr.rise && tr.set) {
+    const first = tr.rise < tr.set
+      ? `Sunrise ${clock(tr.rise)} (in ${fmtDuration(tr.rise - now)}) · Sunset ${clock(tr.set)}`
+      : `Sunset ${clock(tr.set)} (in ${fmtDuration(tr.set - now)}) · Sunrise ${clock(tr.rise)}`;
+    $('tdDaylight').textContent = first;
+  }
   if (!map || !map.isStyleLoaded()) return;
 
   const lightAlt = next === 'night' ? 80 : next === 'dusk' ? 78 : Math.max(10, Math.min(82, 90 - Math.max(8, s.alt)));
@@ -1714,6 +1817,7 @@ function applySky(force) {
     map.setPaintProperty('buildings', 'fill-extrusion-color', bldgColorExpr(sky));
   }
   redrawAircraftLayer();
+  redrawVesselsLayer();
 }
 
 /* ---------- Live RainViewer Precipitation Radar ---------- */
@@ -1736,7 +1840,7 @@ function applyRadarFrame(idx) {
     if (map.getSource('radar')) map.removeSource('radar');
     map.addSource('radar', { type: 'raster', tiles: [tileUrl], tileSize: 256, maxzoom: 7 });
     map.addLayer(
-      { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: radarVisible ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.48, 'raster-fade-duration': 0 } },
+      { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: radarVisible ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.36, 'raster-fade-duration': 0 } },
       'buildings'
     );
   }
@@ -1885,10 +1989,135 @@ async function pollCameras() {
   }
 }
 
+/* ---------- Watchlist alerts (user-configured, sound & desktop opt-in) ---------- */
+const WATCH_KEY = 'tinyEdgewater.watch.v1';
+let watch = { heli: true, emerg: true, nws: true, faa: false, sound: false };
+try { watch = Object.assign(watch, JSON.parse(localStorage.getItem(WATCH_KEY)) || {}); } catch (e) {}
+
+for (const cb of document.querySelectorAll('input[data-watch]')) {
+  cb.checked = Boolean(watch[cb.dataset.watch]);
+  cb.addEventListener('change', () => {
+    watch[cb.dataset.watch] = cb.checked;
+    try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch (e) {}
+  });
+}
+
+function playAlertChime() {
+  if (!watch.sound) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    for (const [freq, off] of [[660, 0], [880, 0.14]]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.06, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + 0.24);
+    }
+    setTimeout(() => ctx.close().catch(() => {}), 600);
+  } catch (e) {}
+}
+
+const alertCooldown = new Map();
+function triggerWatchAlert(kind, title, body) {
+  if (!watch[kind]) return;
+  const key = kind + ':' + title;
+  if ((alertCooldown.get(key) || 0) > Date.now()) return;
+  alertCooldown.set(key, Date.now() + 90_000);
+  showToast(title + (body ? ' · ' + body : ''));
+  announce(title + (body ? ', ' + body : ''));
+  playAlertChime();
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification('Tiny Edgewater: ' + title, { body: body || '' }); } catch (e) {}
+  }
+}
+
+const notifyBtn = $('notifyBtn');
+function syncNotifyBtn() {
+  if (!('Notification' in window)) { notifyBtn.textContent = 'Notifications unsupported'; notifyBtn.disabled = true; return; }
+  if (Notification.permission === 'granted') notifyBtn.textContent = 'Desktop alerts enabled';
+  else if (Notification.permission === 'denied') notifyBtn.textContent = 'Blocked in browser settings';
+  else notifyBtn.textContent = 'Enable desktop alerts';
+}
+syncNotifyBtn();
+notifyBtn.addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
+  try {
+    await Notification.requestPermission();
+    syncNotifyBtn();
+    if (Notification.permission === 'granted') showToast('Desktop alerts enabled');
+  } catch (e) {}
+});
+
+/* ---------- Live Hudson River AIS Vessels (optional relay AISSTREAM_API_KEY) ---------- */
+let vesselList = [];
+let vesselsConfigured = false;
+
+function redrawVesselsLayer() {
+  if (!map || !map.getSource('vessels')) return;
+  const iconName = sky === 'night' ? 'boat-night' : 'boat';
+  map.getSource('vessels').setData({
+    type: 'FeatureCollection',
+    features: vesselList.map((v) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
+      properties: {
+        mmsi: v.mmsi,
+        icon: iconName,
+        heading: v.heading ?? v.cog ?? 0,
+        label: v.name + (v.sog != null ? `\n${fmt(v.sog, 1)} kt` : ''),
+      },
+    })),
+  });
+}
+
+function applyVesselsPayload(j) {
+  vesselsConfigured = Boolean(j.configured);
+  vesselList = j.vessels || [];
+  redrawVesselsLayer();
+  if (vesselsConfigured) {
+    feed('vessels', 'live', 'live', `${plural(vesselList.length, 'vessel', 'vessels')} on the Hudson (AISStream.io)`);
+  } else {
+    feed('vessels', 'off', 'optional key', 'Set a free AISSTREAM_API_KEY in server.js for live Hudson River ferries & vessels.', ['aisstream.io ↗', 'https://aisstream.io']);
+  }
+  if (selected && selected.kind === 'vessel') selectVessel(selected.mmsi, !followSelected);
+  motion();
+}
+
+function selectVessel(mmsi, quiet) {
+  const v = vesselList.find((x) => x.mmsi === String(mmsi));
+  if (!v) return;
+  show({
+    kind: 'vessel',
+    id: v.mmsi,
+    mmsi: v.mmsi,
+    title: v.name,
+    sub: v.shipType || 'Hudson River vessel',
+    rows: [
+      ['MMSI', v.mmsi],
+      ['Speed', v.sog != null ? fmt(v.sog, 1) + ' kt' : ''],
+      ['Course', v.cog != null ? v.cog + '°' : ''],
+      ['Heading', v.heading != null ? v.heading + '°' : ''],
+      ['Destination', v.destination],
+      ['Last report', v.updatedAt ? clockSec(v.updatedAt) : ''],
+    ],
+    links: [['MarineTraffic', 'https://www.marinetraffic.com/en/ais/details/ships/mmsi:' + encodeURIComponent(v.mmsi)]],
+    src: 'AISStream.io real-time maritime AIS',
+  });
+  if (!quiet) go([v.lon, v.lat], 14.8, { duration: followSelected ? 800 : 1200 });
+}
+
 /* ---------- Detail card ---------- */
 function updateFollowButton() {
   const btn = $('followBtn');
-  const canFollow = Boolean(selected && (selected.kind === 'ac' || selected.kind === 'bus'));
+  const canFollow = Boolean(selected && (selected.kind === 'ac' || selected.kind === 'bus' || selected.kind === 'vessel'));
   btn.hidden = !canFollow;
   btn.classList.toggle('active', followSelected);
   btn.setAttribute('aria-pressed', String(followSelected));
@@ -1950,6 +2179,9 @@ $('followBtn').addEventListener('click', () => {
     } else if (selected.kind === 'bus') {
       const b = busList.find((x) => x.id === String(selected.id));
       if (b) go([b.lon, b.lat], Math.max(map.getZoom(), 15));
+    } else if (selected.kind === 'vessel') {
+      const v = vesselList.find((x) => x.mmsi === String(selected.mmsi));
+      if (v) go([v.lon, v.lat], Math.max(map.getZoom(), 14.8));
     }
   }
 });
@@ -2008,7 +2240,7 @@ function matchesAircraftFilter(a) {
 
 function redrawAircraftLayer() {
   if (!map || !map.getSource('aircraft')) return;
-  const pts = [], lines = [];
+  const pts = [], lines = [], shadows = [];
   const nightSuffix = sky === 'night' ? '-night' : '';
   for (const [hex, p] of planes) {
     const a = p.a;
@@ -2017,6 +2249,7 @@ function redrawAircraftLayer() {
     const low = !h && !em && typeof a.alt_baro === 'number' && a.alt_baro < 3000;
     const iconName = em ? (h ? 'heli-em' : 'plane-em') : h ? ('heli' + nightSuffix) : low ? 'plane-low' : ('plane' + nightSuffix);
     const altLine = a.alt_baro === 'ground' || a.alt_baro == null ? '' : '\n' + fmt(a.alt_baro) + ' ft' + trendArrow(a.baro_rate);
+    const color = trailColor(a, em, h);
     pts.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
@@ -2028,15 +2261,24 @@ function redrawAircraftLayer() {
         label: ((a.flight || a.r || hex).trim()) + altLine,
       },
     });
+    if (typeof a.alt_baro === 'number' && a.alt_baro > 0) {
+      const rad = Math.max(8, Math.min(20, 8 + (a.alt_baro / 15000) * 12));
+      shadows.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
+        properties: { rad, color },
+      });
+    }
     if (p.fixes.length > 1) {
       lines.push({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: p.fixes },
-        properties: { color: trailColor(a, em, h) },
+        properties: { color },
       });
     }
   }
   map.getSource('aircraft').setData({ type: 'FeatureCollection', features: pts });
+  if (map.getSource('aircraft-shadow')) map.getSource('aircraft-shadow').setData({ type: 'FeatureCollection', features: shadows });
   map.getSource('trails').setData({ type: 'FeatureCollection', features: lines });
 }
 
@@ -2058,8 +2300,12 @@ function applyAircraftPayload(j) {
     if (isNew && !firstAircraftBatch) {
       const label = (a.flight || a.r || a.hex).trim();
       logEvent(`${label}${isHeli(a) ? ' (heli)' : ''} entered 5 nm range · ${altText(a)}`);
-    } else if (isEmerg(a)) {
-      logEvent(`EMERGENCY squawk ${a.squawk || a.emergency} from ${(a.flight || a.r || a.hex).trim()}`);
+      if (isHeli(a)) triggerWatchAlert('heli', `Helicopter ${label}`, altText(a));
+    }
+    if (isEmerg(a)) {
+      const label = (a.flight || a.r || a.hex).trim();
+      logEvent(`EMERGENCY squawk ${a.squawk || a.emergency} from ${label}`);
+      triggerWatchAlert('emerg', `Emergency squawk ${label}`, `Code ${a.squawk || a.emergency} · ${altText(a)}`);
     }
   }
   for (const [hex, p] of planes) if (now - p.at > 30000) planes.delete(hex);
@@ -2255,7 +2501,10 @@ function applyAirportsPayload(j) {
   }
   strip.hidden = !(j.airports && j.airports.length);
   feed('airports', 'live', 'live', delayed.length ? 'Delays: ' + delayed.join(', ') : 'TEB, LGA, EWR, JFK normal');
-  if (delayed.length) logEvent('FAA NAS: ' + delayed.join(', '));
+  if (delayed.length) {
+    logEvent('FAA NAS: ' + delayed.join(', '));
+    triggerWatchAlert('faa', 'FAA Airspace Delay', delayed.join(', '));
+  }
 }
 
 async function pollAirports() {
@@ -2414,8 +2663,10 @@ async function pollAlerts() {
       }
       $('tvAlert').textContent = 'ALERT: ' + list.map((a) => a.event).join(', ');
       if (ids && ids !== prevAlertIds) {
-        announce('Active weather alert: ' + list.map((a) => a.event).join(', '));
-        logEvent('NWS alert: ' + list.map((a) => a.event).join(', '));
+        const names = list.map((a) => a.event).join(', ');
+        announce('Active weather alert: ' + names);
+        logEvent('NWS alert: ' + names);
+        triggerWatchAlert('nws', 'Weather Alert', names);
       }
     }
     prevAlertIds = ids;
@@ -2492,13 +2743,14 @@ async function pollTide() {
   const todayStr = eastern(new Date()).slice(0, 10).replace(/-/g, '');
   try {
     if (!flood) flood = await getJSON(`${COOPS}/mdapi/prod/webapi/stations/${ST}/floodlevels.json`);
-    const [lvl, stnd, pred, hourly, wtemp, press] = await Promise.all([
+    const [lvl, stnd, pred, hourly, wtemp, press, curr] = await Promise.all([
       getJSON(q({ product: 'water_level', datum: 'MLLW', range: 1 })),
       getJSON(q({ product: 'water_level', datum: 'STND', date: 'latest' })),
       getJSON(q({ product: 'predictions', datum: 'MLLW', interval: 'hilo', begin_date: todayStr, range: 48 })),
       getJSON(q({ product: 'predictions', datum: 'MLLW', interval: 'h', begin_date: todayStr, range: 24 })).catch(() => null),
       getJSON(q({ product: 'water_temperature', date: 'latest' })).catch(() => null),
       getJSON(q({ product: 'air_pressure', date: 'latest' })).catch(() => null),
+      getJSON(`${COOPS}/api/prod/datagetter?station=HUR0611&bin=1&product=currents_predictions&begin_date=${todayStr}&range=24&interval=6&units=english&time_zone=lst_ldt&format=json&application=TinyEdgewater`).catch(() => null),
     ]);
     if (lvl.error || stnd.error || pred.error) throw new Error((lvl.error || stnd.error || pred.error).message);
 
@@ -2534,15 +2786,31 @@ async function pollTide() {
     g.firstElementChild.style.width = pct + '%';
     g.title = 'Between predicted low (' + fmt(lo, 1) + ' ft) and high (' + fmt(hi, 1) + ' ft)';
 
+    let currentText = '';
+    const cp = curr && curr.current_predictions && curr.current_predictions.cp;
+    if (Array.isArray(cp) && cp.length) {
+      let best = cp[0];
+      for (const row of cp) {
+        if (row.Time <= nowE) best = row;
+        else break;
+      }
+      const vel = parseFloat(best.Velocity_Major);
+      if (Number.isFinite(vel)) {
+        const flow = Math.abs(vel) < 0.1 ? 'slack' : vel > 0 ? 'flood ↑ N' : 'ebb ↓ S';
+        currentText = `GWB current ${fmt(Math.abs(vel), 1)} kt ${flow}. `;
+      }
+    }
+
     const floodText = Number.isFinite(sv)
       ? (stage ? stage + ' at the gauge. ' : fmt(flood.nos_minor - sv, 1) + ' ft below minor flood. ')
       : '';
     box.querySelector('.sub').textContent =
+      currentText +
       floodText +
       (next ? 'Next ' + (next.type === 'H' ? 'high' : 'low') + ' ' + t12(next.t) + ' (' + fmt(next.v, 1) + ' ft). ' : '') +
       'NOAA The Battery, ' + t12(cur.t) + '.';
     $('tvTide').textContent = 'Hudson ' + fmt(v, 1) + ' ft ' + trend + (Number.isFinite(wt) ? ' (' + fmt(wt, 0) + '°F)' : '');
-    feed('tide', 'live', 'live', 'Reading ' + t12(cur.t) + (Number.isFinite(wt) ? ', water ' + fmt(wt, 1) + '°F' : ''));
+    feed('tide', 'live', 'live', 'Reading ' + t12(cur.t) + (Number.isFinite(wt) ? ', water ' + fmt(wt, 1) + '°F' : '') + (currentText ? ', ' + currentText.trim().replace(/\.$/, '') : ''));
   } catch (e) {
     box.className = 'card read warn';
     box.querySelector('.sub').textContent = 'Tide is unavailable: ' + e.message;
@@ -2781,11 +3049,13 @@ for (const cb of document.querySelectorAll('input[data-layer]')) {
       radarVisible = on;
       if (map && map.getLayer('radar')) map.setLayoutProperty('radar', 'visibility', vis);
     } else if (key === 'aircraft' && map) {
-      for (const l of ['aircraft', 'trails']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+      for (const l of ['aircraft', 'aircraft-shadow', 'trails']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
     } else if (key === 'ring' && map && map.getLayer('ring')) {
       map.setLayoutProperty('ring', 'visibility', vis);
     } else if (key === 'buses' && map) {
       for (const l of ['buses', 'bus-label']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+    } else if (key === 'vessels' && map && map.getLayer('vessels')) {
+      map.setLayoutProperty('vessels', 'visibility', vis);
     } else if (key === 'cameras') {
       camerasVisible = on;
       for (const m of cameraMarkers) m.el.classList.toggle('is-hidden', !on);
@@ -2880,6 +3150,11 @@ $('search').addEventListener('input', (e) => {
   for (const b of busList) {
     if (('bus ' + b.route + ' ' + b.headsign + ' ' + b.destination + ' ' + b.id).toLowerCase().includes(q)) {
       hits.push(['NJ Transit ' + b.route, b.headsign, () => selectBus(b.id)]);
+    }
+  }
+  for (const v of vesselList) {
+    if (('boat ferry ship vessel ' + v.name + ' ' + v.shipType + ' ' + v.mmsi).toLowerCase().includes(q)) {
+      hits.push([v.name, (v.shipType || 'Vessel') + (v.sog != null ? ', ' + fmt(v.sog, 1) + ' kt' : ''), () => selectVessel(v.mmsi)]);
     }
   }
   if (!hits.length) {
@@ -2978,6 +3253,7 @@ async function startFeeds() {
     } else {
       feed('aircraft', 'off', 'relay off');
       feed('buses', 'off', 'relay off');
+      feed('vessels', 'off', 'relay off');
       feed('airports', 'off', 'relay off');
       motion();
       if (FEEDS.extras.state === 'wait') loadExtras();

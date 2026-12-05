@@ -18,7 +18,9 @@ Inspired by [Tiny SFO](https://tinysfo.com) by Eliot Hertenstein.
 - **Live FAA airport status (`TEB`, `LGA`, `EWR`, `JFK`)**: live ground stops, ground delays, and arrival/departure delays from `nasstatus.faa.gov` with quick links to LiveATC audio & Bergen County Fire/EMS scanners.
 - **Live precipitation radar** via RainViewer draped directly onto the 3D map with an **Animate 2h radar** loop — works directly in the browser with no relay.
 - **National Weather Service** live conditions, **next-6-hours hourly forecast strip**, barometric pressure, and clickable active alerts.
-- **NOAA Hudson River sensors** (The Battery, station `8518750`): live water level, rising/falling trend, **24-hour SVG predicted tide curve**, flood-stage margin, and real-time **Hudson River water temperature**.
+- **NOAA Hudson River sensors** (The Battery `8518750` & George Washington Bridge `HUR0611`): live water level, rising/falling trend, **24-hour SVG predicted tide curve**, flood-stage margin, **live Hudson River current velocity & ebb/flood direction (knots)**, and real-time **Hudson River water temperature**.
+- **Watchlist alerts**: opt-in real-time notifications (toast, optional Web Audio chime, optional browser notifications) when a helicopter enters Edgewater airspace, an emergency squawk (`7500`/`7600`/`7700`) appears, a new NWS alert fires, or an FAA delay triggers.
+- **Optional live Hudson River boats & ferries (AIS)**: set a free `AISSTREAM_API_KEY` from [aisstream.io](https://aisstream.io) when running `server.js` to stream live ferries, tugboats, Coast Guard cutters, and vessels directly onto the Hudson River via built-in Node WebSocket.
 - **Air quality & regional seismic**: live EPA US AQI / PM2.5 / O₃ (Open-Meteo) plus USGS earthquake monitoring within 150 km over the past 7 days.
 - **Live activity log**: chronological feed of real observed events (flights entering 5 nm range, alerts, buses spotted).
 - **NJ Transit buses**: local Edgewater routes (`158`, `188`, `156`, `159`, `181`, `751`, `755`) via MyBusNow with automatic backoff and a direct MyBusNow fallback link if upstream restricts automated requests.
@@ -45,6 +47,16 @@ NJT_USERNAME="your_username" NJT_PASSWORD="your_password" node server.js
 ```
 
 `server.js` authenticates once via NJ Transit's official `GTFSG2/authenticateUser` API, caches the 24-hour token, and decodes the live `GTFSG2/getVehiclePositions` feed with zero dependencies. You can also pass any custom GTFS-RT vehicle positions URL via `NJT_GTFS_RT_URL`.
+
+### Enabling Live Hudson River Vessels & Ferries (Optional Free AIS Key)
+
+Register a free API key at [aisstream.io](https://aisstream.io) and run:
+
+```bash
+AISSTREAM_API_KEY="your_key" node server.js
+```
+
+`server.js` opens a zero-dependency WebSocket to AISStream.io covering the Edgewater Hudson River corridor and streams live vessels over `/api/stream`.
 
 ### Why is `server.js` needed?
 

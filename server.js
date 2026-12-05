@@ -10,9 +10,10 @@
  * normalized to a common schema). It never invents, interpolates, or replays
  * data: if an upstream feed fails, the endpoint reports the real status.
  *
- *   /api/stream    Server-Sent Events live push stream (aircraft, buses, FAA)
+ *   /api/stream    Server-Sent Events live push stream (aircraft, buses, vessels, FAA)
  *   /api/aircraft  ADS-B within 5 nm of Edgewater (adsb.fi v3/v2, adsb.lol, OpenSky)
- *   /api/buses     NJ Transit MyBusNow vehicle positions for local routes
+ *   /api/buses     NJ Transit vehicle positions (official GTFS-RT or MyBusNow)
+ *   /api/vessels   Live Hudson River AIS vessels (optional AISSTREAM_API_KEY)
  *   /api/cameras   Live NYC DOT traffic cameras along Hudson River & GWB ramps
  *   /api/airports  Live FAA NAS airport delays / ground stops (TEB, LGA, EWR, JFK)
  *   /api/extras    OpenStreetMap emergency equipment in Edgewater (cached)
@@ -42,7 +43,7 @@ const AIRPORTS = [
   ['EWR', 'Newark'],
   ['JFK', 'JFK'],
 ];
-const UA = 'TinyEdgewater/2.2 (personal local relay; +https://github.com/21e8-miner/tiny-edgewater)';
+const UA = 'TinyEdgewater/2.3 (personal local relay; +https://github.com/21e8-miner/tiny-edgewater)';
 const STARTED_AT = Date.now();
 
 function openskyUrl() {
@@ -565,6 +566,100 @@ async function cameras() {
   return { source: 'NYC DOT Traffic Management Center', fetchedAt: Date.now(), cameras: near };
 }
 
+/* ---------- Optional Live Hudson River AIS Vessels (AISStream.io WebSocket) ---------- */
+const vesselsMap = new Map();
+let aisWs = null;
+let aisReconnectTimer = null;
+
+function shipTypeLabel(code) {
+  const n = Number(code);
+  if (!Number.isFinite(n)) return '';
+  if (n >= 60 && n <= 69) return 'Passenger / Ferry';
+  if (n >= 70 && n <= 79) return 'Cargo';
+  if (n >= 80 && n <= 89) return 'Tanker';
+  if (n === 52 || n === 31 || n === 32) return 'Tug / Tow';
+  if (n === 51 || n === 55) return 'Rescue / Law Enforcement';
+  if (n === 36) return 'Sailing';
+  if (n === 37) return 'Pleasure craft';
+  return 'Vessel';
+}
+
+function parseAisMessage(msg, now = Date.now()) {
+  if (!msg || typeof msg !== 'object') return null;
+  const meta = msg.MetaData || {};
+  const mmsi = String(meta.MMSI || '').trim();
+  if (!mmsi) return null;
+  const body = (msg.Message && (msg.Message.PositionReport || msg.Message.StandardClassBPositionReport || msg.Message.ShipStaticData)) || {};
+  const lat = typeof body.Latitude === 'number' ? body.Latitude : typeof meta.latitude === 'number' ? meta.latitude : NaN;
+  const lon = typeof body.Longitude === 'number' ? body.Longitude : typeof meta.longitude === 'number' ? meta.longitude : NaN;
+  const prev = vesselsMap.get(mmsi) || { mmsi };
+  const updated = {
+    ...prev,
+    mmsi,
+    name: String(body.Name || meta.ShipName || prev.name || ('MMSI ' + mmsi)).trim(),
+    lat: Number.isFinite(lat) && Math.abs(lat) <= 90 ? lat : prev.lat,
+    lon: Number.isFinite(lon) && Math.abs(lon) <= 180 ? lon : prev.lon,
+    sog: typeof body.Sog === 'number' && body.Sog < 102 ? Number(body.Sog.toFixed(1)) : prev.sog ?? null,
+    cog: typeof body.Cog === 'number' && body.Cog < 360 ? Math.round(body.Cog) : prev.cog ?? null,
+    heading: typeof body.TrueHeading === 'number' && body.TrueHeading < 360 ? Math.round(body.TrueHeading) : prev.heading ?? null,
+    shipType: body.Type != null ? shipTypeLabel(body.Type) : prev.shipType || 'Vessel',
+    destination: body.Destination ? String(body.Destination).trim() : prev.destination || '',
+    updatedAt: now,
+  };
+  if (typeof updated.lat !== 'number' || typeof updated.lon !== 'number') return null;
+  return updated;
+}
+
+function startAisStream() {
+  const apiKey = (process.env.AISSTREAM_API_KEY || '').trim();
+  if (!apiKey || typeof WebSocket !== 'function' || aisWs) return;
+  try {
+    const ws = new WebSocket('wss://stream.aisstream.io/v0/stream');
+    aisWs = ws;
+    ws.addEventListener('open', () => {
+      ws.send(JSON.stringify({
+        APIKey: apiKey,
+        BoundingBoxes: [[[40.76, -74.03], [40.88, -73.92]]],
+        FilterMessageTypes: ['PositionReport', 'StandardClassBPositionReport', 'ShipStaticData'],
+      }));
+    });
+    ws.addEventListener('message', async (ev) => {
+      try {
+        const text = typeof ev.data === 'string' ? ev.data : await ev.data.text();
+        const v = parseAisMessage(JSON.parse(text));
+        if (v) vesselsMap.set(v.mmsi, v);
+      } catch (e) {}
+    });
+    const scheduleReconnect = () => {
+      if (aisWs === ws) aisWs = null;
+      if (!aisReconnectTimer) {
+        aisReconnectTimer = setTimeout(() => {
+          aisReconnectTimer = null;
+          startAisStream();
+        }, 10_000);
+        aisReconnectTimer.unref();
+      }
+    };
+    ws.addEventListener('close', scheduleReconnect);
+    ws.addEventListener('error', scheduleReconnect);
+  } catch (e) {
+    aisWs = null;
+  }
+}
+
+async function vessels() {
+  const configured = Boolean((process.env.AISSTREAM_API_KEY || '').trim());
+  if (configured && !aisWs) startAisStream();
+  const cutoff = Date.now() - 10 * 60_000;
+  for (const [mmsi, v] of vesselsMap) if (v.updatedAt < cutoff) vesselsMap.delete(mmsi);
+  return {
+    source: 'AISStream.io',
+    configured,
+    fetchedAt: Date.now(),
+    vessels: [...vesselsMap.values()],
+  };
+}
+
 async function extras() {
   const q = `[out:json][timeout:20];node["emergency"](${BOROUGH_BOX.s},${BOROUGH_BOX.w},${BOROUGH_BOX.n},${BOROUGH_BOX.e});out tags 500;`;
   const hosts = ['https://overpass-api.de', 'https://overpass.kumi.systems', 'https://overpass.private.coffee'];
@@ -609,12 +704,13 @@ function resolveIndexPath() {
 function createServer(handlers = {}) {
   const getAircraft = handlers.aircraft || (() => cached('ac', 2500, aircraft));
   const getBuses = handlers.buses || (() => cached('bus', 18000, buses));
+  const getVessels = handlers.vessels || vessels;
   const getAirports = handlers.airports || (() => cached('airports', 60_000, airports));
   const getCameras = handlers.cameras || (() => cached('cameras', 10 * 60_000, cameras));
   const getExtras = handlers.extras || (() => cached('extras', 6 * 3600 * 1000, extras));
 
   const sseClients = new Set();
-  let acTimer = null, busTimer = null, faaTimer = null, pingTimer = null;
+  let acTimer = null, busTimer = null, vesselTimer = null, faaTimer = null, pingTimer = null;
 
   function broadcast(eventName, payload) {
     const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
@@ -635,6 +731,12 @@ function createServer(handlers = {}) {
     catch (e) { broadcast('bus_error', { error: e.message, code: e.code || 'UPSTREAM_ERROR', at: Date.now() }); }
   }
 
+  async function pushVessels() {
+    if (!sseClients.size) return;
+    try { broadcast('vessels', await getVessels()); }
+    catch (e) {}
+  }
+
   async function pushAirports() {
     if (!sseClients.size) return;
     try { broadcast('airports', await getAirports()); }
@@ -645,19 +747,21 @@ function createServer(handlers = {}) {
     if (acTimer) return;
     acTimer = setInterval(pushAircraft, 3000);
     busTimer = setInterval(pushBuses, 20000);
+    vesselTimer = setInterval(pushVessels, 5000);
     faaTimer = setInterval(pushAirports, 60000);
     pingTimer = setInterval(() => {
       for (const res of sseClients) {
         try { res.write(': keepalive\n\n'); } catch (e) { sseClients.delete(res); }
       }
     }, 15000);
-    acTimer.unref(); busTimer.unref(); faaTimer.unref(); pingTimer.unref();
+    acTimer.unref(); busTimer.unref(); vesselTimer.unref(); faaTimer.unref(); pingTimer.unref();
   }
 
   function stopStreamLoopsIfIdle() {
     if (sseClients.size > 0) return;
     clearInterval(acTimer); acTimer = null;
     clearInterval(busTimer); busTimer = null;
+    clearInterval(vesselTimer); vesselTimer = null;
     clearInterval(faaTimer); faaTimer = null;
     clearInterval(pingTimer); pingTimer = null;
   }
@@ -685,8 +789,10 @@ function createServer(handlers = {}) {
           {
             ok: true,
             service: 'tiny-edgewater-relay',
-            version: '2.2.0',
+            version: '2.3.0',
             stream: true,
+            aisConfigured: Boolean((process.env.AISSTREAM_API_KEY || '').trim()),
+            njtOfficial: Boolean((process.env.NJT_USERNAME && process.env.NJT_PASSWORD) || process.env.NJT_GTFS_RT_URL),
             sseClients: sseClients.size,
             uptimeSec: Math.floor((Date.now() - STARTED_AT) / 1000),
             routes: ROUTES,
@@ -722,11 +828,15 @@ function createServer(handlers = {}) {
         getAirports()
           .then((d) => res.write(`event: airports\ndata: ${JSON.stringify(d)}\n\n`))
           .catch((e) => res.write(`event: airports_error\ndata: ${JSON.stringify({ error: e.message, at: Date.now() })}\n\n`));
+        getVessels()
+          .then((d) => res.write(`event: vessels\ndata: ${JSON.stringify(d)}\n\n`))
+          .catch(() => {});
         return;
       }
 
       if (url.pathname === '/api/aircraft') return send(res, 200, await getAircraft(), 'application/json; charset=utf-8', headOnly);
       if (url.pathname === '/api/buses') return send(res, 200, await getBuses(), 'application/json; charset=utf-8', headOnly);
+      if (url.pathname === '/api/vessels') return send(res, 200, await getVessels(), 'application/json; charset=utf-8', headOnly);
       if (url.pathname === '/api/airports') return send(res, 200, await getAirports(), 'application/json; charset=utf-8', headOnly);
       if (url.pathname === '/api/cameras') return send(res, 200, await getCameras(), 'application/json; charset=utf-8', headOnly);
       if (url.pathname === '/api/extras') return send(res, 200, await getExtras(), 'application/json; charset=utf-8', headOnly);
@@ -751,10 +861,11 @@ function createServer(handlers = {}) {
 }
 
 if (require.main === module) {
+  startAisStream();
   const server = createServer();
   server.listen(PORT, HOST, () => {
-    console.log(`Tiny Edgewater relay v2.2 is running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
-    console.log('Live SSE stream active at /api/stream (aircraft, buses, FAA). Press Ctrl+C to stop.');
+    console.log(`Tiny Edgewater relay v2.3 is running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
+    console.log('Live SSE stream active at /api/stream (aircraft, buses, vessels, FAA). Press Ctrl+C to stop.');
   });
   const shutdown = () => {
     server.close(() => process.exit(0));
@@ -767,6 +878,7 @@ if (require.main === module) {
 module.exports = {
   parseBuses,
   parseFaaStatus,
+  parseAisMessage,
   decodeXml,
   decodeGtfsRtVehicles,
   normalizeAircraftPayload,
