@@ -735,6 +735,7 @@ function send(res, code, body, type = 'application/json; charset=utf-8', headOnl
   res.writeHead(code, {
     'Content-Type': type,
     'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Private-Network': 'true',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Cache-Control': 'no-store',
@@ -819,6 +820,7 @@ function createServer(handlers = {}) {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Private-Network': 'true',
         'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
         'Access-Control-Max-Age': '86400',
@@ -858,6 +860,7 @@ function createServer(handlers = {}) {
           'Cache-Control': 'no-cache, no-transform',
           Connection: 'keep-alive',
           'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Private-Network': 'true',
           'X-Accel-Buffering': 'no',
         });
         if (headOnly) return res.end();

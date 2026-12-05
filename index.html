@@ -1594,7 +1594,9 @@ async function findRelay() {
   const bases = [];
   if (customRelay) bases.push(customRelay);
   if (location.protocol.startsWith('http') && !/github\.io$/i.test(location.hostname)) bases.push('');
-  if (!bases.includes('http://localhost:8787')) bases.push('http://localhost:8787');
+  for (const local of ['http://localhost:8787', 'http://127.0.0.1:8787']) {
+    if (!bases.includes(local)) bases.push(local);
+  }
   for (const b of bases) {
     try {
       const j = await getJSON(b + '/api/health', {}, 3000);
@@ -1662,9 +1664,15 @@ function connectStream() {
     });
     sse.addEventListener('error', () => {
       if (sse && sse.readyState === 2) {
+        // SSE failed (e.g. cross-origin EventSource restriction); fall back to HTTP polling on the same relay
+        relayHasStream = false;
         closeStream();
-        relayBase = null;
-        motion();
+        if (relayBase !== null) {
+          pollAircraft();
+          pollBuses();
+          pollAirports();
+          pollVessels();
+        }
       }
       updateStreamBadge();
     });
@@ -2554,6 +2562,16 @@ function applyVesselsPayload(j) {
   motion();
 }
 
+async function pollVessels() {
+  if (relayBase === null) return;
+  if (sse && sse.readyState === 1 && FEEDS.vessels.state !== 'wait') return;
+  try {
+    applyVesselsPayload(await getJSON(relayBase + '/api/vessels', {}, 8000));
+  } catch (e) {
+    feed('vessels', 'off', 'optional key', 'Set AISSTREAM_API_KEY in server.js for live Hudson River boats.', ['aisstream.io ↗', 'https://aisstream.io']);
+  }
+}
+
 function selectVessel(mmsi, quiet) {
   const v = vesselList.find((x) => x.mmsi === String(mmsi));
   if (!v) return;
@@ -3166,7 +3184,13 @@ function motion() {
   if (relayBase === null) {
     box.className = 'card read warn';
     box.querySelector('.big').textContent = 'Relay not connected';
-    box.querySelector('.sub').textContent = 'Run node server.js locally or add a relay URL in Live feeds for live 3s aircraft & FAA status.';
+    const sub = box.querySelector('.sub');
+    sub.textContent = location.protocol === 'https:'
+      ? 'Start node server.js and open '
+      : 'Run node server.js locally or add a relay URL in Live feeds for live 3s aircraft & FAA status.';
+    if (location.protocol === 'https:') {
+      sub.append(el('a', { href: 'http://localhost:8787', textContent: 'http://localhost:8787' }), ' (or paste a public HTTPS relay URL in Live feeds).');
+    }
     $('motionAge').textContent = '';
     $('tvMove').textContent = '';
     return;
@@ -3776,12 +3800,14 @@ $('relayForm').addEventListener('submit', async (e) => {
     feed('aircraft', 'wait', 'connecting');
     feed('buses', 'wait', 'connecting');
     feed('airports', 'wait', 'connecting');
-    if (!connectStream()) { pollAircraft(); pollBuses(); pollAirports(); }
+    feed('vessels', 'wait', 'connecting');
+    if (!connectStream()) { pollAircraft(); pollBuses(); pollAirports(); pollVessels(); }
     pollCameras();
     showToast('Connected to live relay');
   } else {
     feed('aircraft', 'off', 'relay off');
     feed('buses', 'off', 'relay off');
+    feed('vessels', 'off', 'relay off');
     feed('airports', 'off', 'relay off');
     motion();
     showToast('Could not reach relay');
@@ -3801,9 +3827,10 @@ $('refreshFeeds').addEventListener('click', async () => {
   if (relayBase === null) await findRelay();
   if (relayBase !== null) {
     if (!sse || sse.readyState !== 1) {
-      if (!connectStream()) { pollAircraft(); pollBuses(); pollAirports(); }
+      if (!connectStream()) { pollAircraft(); pollBuses(); pollAirports(); pollVessels(); }
     } else {
       pollAirports();
+      pollVessels();
     }
     pollCameras();
   } else {
@@ -3953,10 +3980,12 @@ async function startFeeds() {
       feed('aircraft', 'wait', 'connecting');
       feed('buses', 'wait', 'connecting');
       feed('airports', 'wait', 'connecting');
+      feed('vessels', 'wait', 'connecting');
       if (!connectStream()) {
         pollAircraft();
         pollBuses();
         pollAirports();
+        pollVessels();
       }
       pollCameras();
       loadExtras();
@@ -3970,9 +3999,10 @@ async function startFeeds() {
     }
   };
   every(20000, relay);
-  setInterval(() => { if (!document.hidden) pollAircraft(); }, 4000);
+  setInterval(() => { if (!document.hidden) pollAircraft(); }, 3500);
   setInterval(() => { if (!document.hidden) pollBuses(); }, 20000);
   setInterval(() => { if (!document.hidden) pollAirports(); }, 60000);
+  setInterval(() => { if (!document.hidden) pollVessels(); }, 10000);
 
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {

@@ -179,6 +179,7 @@ test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS,
     const health = await fetch(base + '/api/health');
     assert.equal(health.status, 200);
     assert.equal(health.headers.get('access-control-allow-origin'), '*');
+    assert.equal(health.headers.get('access-control-allow-private-network'), 'true');
     const hj = await health.json();
     assert.equal(hj.ok, true);
     assert.equal(hj.stream, true);
@@ -207,6 +208,7 @@ test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS,
     const ctl = new AbortController();
     const sseRes = await fetch(base + '/api/stream', { signal: ctl.signal });
     assert.equal(sseRes.status, 200);
+    assert.equal(sseRes.headers.get('access-control-allow-private-network'), 'true');
     assert.match(sseRes.headers.get('content-type'), /text\/event-stream/);
     const reader = sseRes.body.getReader();
     const dec = new TextDecoder();
@@ -230,6 +232,7 @@ test('HTTP server serves health, SSE /api/stream, mocked APIs, index HTML, CORS,
 
     const opt = await fetch(base + '/api/health', { method: 'OPTIONS' });
     assert.equal(opt.status, 204);
+    assert.equal(opt.headers.get('access-control-allow-private-network'), 'true');
 
     const post = await fetch(base + '/api/health', { method: 'POST' });
     assert.equal(post.status, 405);
