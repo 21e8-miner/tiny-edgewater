@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parseBuses,
+  parseHeadingDeg,
   parseFaaStatus,
   parseAisMessage,
   decodeXml,
@@ -16,6 +17,15 @@ const {
 test('decodeXml decodes standard named and numeric entities', () => {
   assert.equal(decodeXml('GWB &amp; FT LEE &lt;EXP&gt; &#39;A&#39; &#x26;'), "GWB & FT LEE <EXP> 'A' &");
   assert.equal(decodeXml(''), '');
+});
+
+test('parseHeadingDeg converts numeric degrees, compass abbreviations, and direction fallbacks', () => {
+  assert.equal(parseHeadingDeg('195'), 195);
+  assert.equal(parseHeadingDeg('SSW'), 202.5);
+  assert.equal(parseHeadingDeg('NNE'), 22.5);
+  assert.equal(parseHeadingDeg('', 'North Bound'), 0);
+  assert.equal(parseHeadingDeg('', 'South Bound'), 180);
+  assert.equal(parseHeadingDeg('', ''), null);
 });
 
 test('parseBuses extracts valid buses, decodes XML entities, and skips invalid coordinates', () => {

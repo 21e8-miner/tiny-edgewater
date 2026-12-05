@@ -66,6 +66,26 @@ function xmlTag(block, name) {
   return m ? decodeXml(m[1].trim()) : '';
 }
 
+const COMPASS_DEG = {
+  N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5,
+  S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5,
+};
+function parseHeadingDeg(headingStr, directionStr = '') {
+  const s = String(headingStr || '').trim();
+  if (s) {
+    const num = parseFloat(s);
+    if (Number.isFinite(num) && /^\s*-?\d/.test(s)) return ((num % 360) + 360) % 360;
+    const key = s.toUpperCase().replace(/[^A-Z]/g, '');
+    if (Object.prototype.hasOwnProperty.call(COMPASS_DEG, key)) return COMPASS_DEG[key];
+  }
+  const dir = String(directionStr || '').toLowerCase();
+  if (dir.includes('north')) return 0;
+  if (dir.includes('south')) return 180;
+  if (dir.includes('east')) return 90;
+  if (dir.includes('west')) return 270;
+  return null;
+}
+
 function parseBuses(xml) {
   const feedTime = xmlTag(xml, 'time');
   const buses = [];
@@ -74,12 +94,12 @@ function parseBuses(xml) {
     const lat = parseFloat(xmlTag(b, 'lat'));
     const lon = parseFloat(xmlTag(b, 'lon'));
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    const deg = parseFloat(xmlTag(b, 'dn'));
+    const heading = xmlTag(b, 'dn');
+    const direction = xmlTag(b, 'd');
     buses.push({
       id: xmlTag(b, 'id'), route: xmlTag(b, 'rt'), lat, lon,
       headsign: xmlTag(b, 'fs'), destination: xmlTag(b, 'dd'),
-      direction: xmlTag(b, 'd'), heading: xmlTag(b, 'dn'),
-      headingDeg: Number.isFinite(deg) ? deg : null,
+      direction, heading, headingDeg: parseHeadingDeg(heading, direction),
     });
   }
   return { feedTime, buses };

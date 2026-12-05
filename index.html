@@ -466,7 +466,7 @@
     cursor: pointer;
     font-weight: 500;
   }
-  .btn:hover:not(:disabled) {
+  .btn:hover:not(:disabled):not(.active) {
     border-color: var(--river);
     background: color-mix(in oklab, var(--river) 10%, transparent);
   }
@@ -475,7 +475,13 @@
     border-color: var(--river);
     color: #fff;
   }
-  :root[data-sky="night"] .btn.active { color: #10161c; }
+  .btn.active:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--river) 88%, #000);
+    border-color: var(--river);
+    color: #fff;
+  }
+  :root[data-sky="night"] .btn.active,
+  :root[data-sky="night"] .btn.active:hover:not(:disabled) { color: #10161c; }
   .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-block-start: 8px; }
 
   .read { padding: 9px 12px; border-inline-start: 4px solid var(--line); }
@@ -1502,6 +1508,15 @@ function boatIcon(fill) {
     x.stroke(); x.fill();
   });
 }
+function busHeadingIcon(fill) {
+  return icon((x) => {
+    // Directional pointer ring extending ahead of the bus route badge
+    x.fillStyle = fill; x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(0, -21); x.lineTo(6.5, -11); x.lineTo(-6.5, -11); x.closePath();
+    x.stroke(); x.fill();
+  }, 48);
+}
 
 function parseHashState() {
   const params = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -1580,10 +1595,11 @@ function initMap() {
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap · RainViewer' }), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
-  map.on('dragstart', () => {
-    if (followSelected) {
+  map.on('dragstart', (e) => {
+    if (followSelected && e.originalEvent) {
       followSelected = false;
       updateFollowButton();
+      showToast('Stopped following');
     }
   });
   map.on('error', (e) => {
@@ -1603,10 +1619,12 @@ function initMap() {
     map.addImage('heli-em', heliIcon('#d7261e'), { pixelRatio: 2 });
     map.addImage('boat', boatIcon('#0b7a55'), { pixelRatio: 2 });
     map.addImage('boat-night', boatIcon('#6fcf97'), { pixelRatio: 2 });
+    map.addImage('bus-dir', busHeadingIcon('#0f5fa8'), { pixelRatio: 2 });
+    map.addImage('bus-dir-night', busHeadingIcon('#4da3f5'), { pixelRatio: 2 });
 
     const empty = { type: 'FeatureCollection', features: [] };
     map.addSource('ring', { type: 'geojson', data: circleGeoJSON(CENTER, RADIUS_NM) });
-    for (const id of ['extras', 'quakes', 'trails', 'buses', 'vessels', 'aircraft-shadow', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['extras', 'quakes', 'trails', 'bus-trails', 'selected-ring', 'buses', 'vessels', 'aircraft-shadow', 'aircraft']) map.addSource(id, { type: 'geojson', data: empty });
 
     map.addLayer({
       id: 'ring',
@@ -1647,17 +1665,57 @@ function initMap() {
       paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.65, 'line-dasharray': [1, 2] },
     });
     map.addLayer({
+      id: 'bus-trails',
+      type: 'line',
+      source: 'bus-trails',
+      paint: { 'line-color': '#0f5fa8', 'line-width': 2.4, 'line-opacity': 0.55, 'line-dasharray': [2, 2] },
+    });
+    map.addLayer({
+      id: 'selected-ring',
+      type: 'circle',
+      source: 'selected-ring',
+      paint: {
+        'circle-radius': 18,
+        'circle-color': '#c9541b',
+        'circle-opacity': 0.16,
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': '#ff8a4c',
+      },
+    });
+    map.addLayer({
+      id: 'bus-heading',
+      type: 'symbol',
+      source: 'buses',
+      filter: ['==', ['get', 'hasHeading'], true],
+      layout: {
+        'icon-image': ['get', 'dirIcon'],
+        'icon-rotate': ['get', 'headingDeg'],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+      },
+    });
+    map.addLayer({
       id: 'buses',
       type: 'circle',
       source: 'buses',
-      paint: { 'circle-radius': 9.5, 'circle-color': '#0f5fa8', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 9.5, 16, 12],
+        'circle-color': ['get', 'color'],
+        'circle-stroke-width': 2.2,
+        'circle-stroke-color': '#ffffff',
+      },
     });
     map.addLayer({
       id: 'bus-label',
       type: 'symbol',
       source: 'buses',
-      layout: { 'text-field': ['get', 'route'], 'text-font': ['Noto Sans Bold'], 'text-size': 9.5, 'text-allow-overlap': true },
-      paint: { 'text-color': '#fff' },
+      layout: {
+        'text-field': ['get', 'route'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9.5, 16, 11],
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': '#ffffff' },
     });
     map.addLayer({
       id: 'vessels',
@@ -1727,6 +1785,8 @@ function initMap() {
 
     map.on('click', 'aircraft', (e) => selectAircraft(e.features[0].properties.hex));
     map.on('click', 'buses', (e) => selectBus(e.features[0].properties.id));
+    map.on('click', 'bus-label', (e) => selectBus(e.features[0].properties.id));
+    map.on('click', 'bus-heading', (e) => selectBus(e.features[0].properties.id));
     map.on('click', 'vessels', (e) => selectVessel(e.features[0].properties.mmsi));
     map.on('click', 'quakes', (e) => {
       const p = e.features[0].properties;
@@ -1753,7 +1813,7 @@ function initMap() {
         src: 'OpenStreetMap node ' + p.osm,
       });
     });
-    for (const l of ['aircraft', 'buses', 'vessels', 'extras', 'quakes']) {
+    for (const l of ['aircraft', 'buses', 'bus-label', 'bus-heading', 'vessels', 'extras', 'quakes']) {
       map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     }
@@ -1817,6 +1877,7 @@ function applySky(force) {
     map.setPaintProperty('buildings', 'fill-extrusion-color', bldgColorExpr(sky));
   }
   redrawAircraftLayer();
+  redrawBusesLayer();
   redrawVesselsLayer();
 }
 
@@ -2087,7 +2148,18 @@ function applyVesselsPayload(j) {
   } else {
     feed('vessels', 'off', 'optional key', 'Set a free AISSTREAM_API_KEY in server.js for live Hudson River ferries & vessels.', ['aisstream.io ↗', 'https://aisstream.io']);
   }
-  if (selected && selected.kind === 'vessel') selectVessel(selected.mmsi, !followSelected);
+  if (selected && selected.kind === 'vessel') {
+    const v = vesselList.find((x) => x.mmsi === String(selected.mmsi));
+    if (v) {
+      selectVessel(selected.mmsi, true);
+      if (followSelected) followCenter([v.lon, v.lat]);
+    } else {
+      $('detail').querySelector('.sub').textContent = 'Left the tracked Hudson corridor (last update ' + clock(Date.now()) + ')';
+      followSelected = false;
+      updateSelectedRing(null);
+      updateFollowButton();
+    }
+  }
   motion();
 }
 
@@ -2111,10 +2183,42 @@ function selectVessel(mmsi, quiet) {
     links: [['MarineTraffic', 'https://www.marinetraffic.com/en/ais/details/ships/mmsi:' + encodeURIComponent(v.mmsi)]],
     src: 'AISStream.io real-time maritime AIS',
   });
-  if (!quiet) go([v.lon, v.lat], 14.8, { duration: followSelected ? 800 : 1200 });
+  updateSelectedRing([v.lon, v.lat]);
+  if (!quiet) go([v.lon, v.lat], 14.8);
 }
 
-/* ---------- Detail card ---------- */
+/* ---------- Detail card & Follow tracking ---------- */
+function updateSelectedRing(ll) {
+  if (!map || !map.getSource('selected-ring')) return;
+  map.getSource('selected-ring').setData({
+    type: 'FeatureCollection',
+    features: ll ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: ll }, properties: {} }] : [],
+  });
+}
+
+function followCenter(ll) {
+  if (!map || !ll || document.body.classList.contains('tv')) return;
+  if (reduced) map.jumpTo({ center: ll });
+  else map.easeTo({ center: ll, duration: 700, essential: true });
+}
+
+function getSelectedLiveCoords() {
+  if (!selected) return null;
+  if (selected.kind === 'ac' && planes.has(selected.hex)) {
+    const a = planes.get(selected.hex).a;
+    return [a.lon, a.lat];
+  }
+  if (selected.kind === 'bus') {
+    const b = busList.find((x) => x.id === String(selected.id));
+    return b ? [b.lon, b.lat] : null;
+  }
+  if (selected.kind === 'vessel') {
+    const v = vesselList.find((x) => x.mmsi === String(selected.mmsi));
+    return v ? [v.lon, v.lat] : null;
+  }
+  return null;
+}
+
 function updateFollowButton() {
   const btn = $('followBtn');
   const canFollow = Boolean(selected && (selected.kind === 'ac' || selected.kind === 'bus' || selected.kind === 'vessel'));
@@ -2137,6 +2241,7 @@ function show(d) {
   const wasSame = selected && d.kind === selected.kind && (d.id || d.hex) === (selected.id || selected.hex);
   if (!wasSame) followSelected = false;
   if (d.kind !== 'cam') stopCameraRefresh();
+  if (!['ac', 'bus', 'vessel'].includes(d.kind)) updateSelectedRing(null);
   box.hidden = false;
   selected = d;
   $('detailTitle').textContent = d.title;
@@ -2159,6 +2264,7 @@ function show(d) {
 
 function closeDetail() {
   stopCameraRefresh();
+  updateSelectedRing(null);
   $('detail').hidden = true;
   selected = null;
   followSelected = false;
@@ -2170,20 +2276,22 @@ function closeDetail() {
 
 $('detail').querySelector('.x').addEventListener('click', closeDetail);
 $('followBtn').addEventListener('click', () => {
-  followSelected = !followSelected;
-  updateFollowButton();
-  if (followSelected && selected) {
-    if (selected.kind === 'ac' && planes.has(selected.hex)) {
-      const a = planes.get(selected.hex).a;
-      go([a.lon, a.lat], Math.max(map.getZoom(), 13.8));
-    } else if (selected.kind === 'bus') {
-      const b = busList.find((x) => x.id === String(selected.id));
-      if (b) go([b.lon, b.lat], Math.max(map.getZoom(), 15));
-    } else if (selected.kind === 'vessel') {
-      const v = vesselList.find((x) => x.mmsi === String(selected.mmsi));
-      if (v) go([v.lon, v.lat], Math.max(map.getZoom(), 14.8));
-    }
+  if (followSelected) {
+    followSelected = false;
+    updateFollowButton();
+    return;
   }
+  const ll = getSelectedLiveCoords();
+  if (!ll) {
+    showToast('Target is no longer in range');
+    followSelected = false;
+    updateFollowButton();
+    return;
+  }
+  followSelected = true;
+  updateFollowButton();
+  followCenter(ll);
+  showToast('Following live position — drag map to stop');
 });
 $('copyItemLink').addEventListener('click', () => {
   const extra = selected && selected.kind === 'fac'
@@ -2205,11 +2313,29 @@ function go(ll, zoom, opts = {}) {
   reduced ? map.jumpTo(o) : map.flyTo({ ...o, duration: opts.duration || 1200 });
 }
 
+function ferryServiceStatus(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+    }).formatToParts(now).map((x) => [x.type, x.value])
+  );
+  const wd = parts.weekday;
+  const mins = (Number(parts.hour) % 24) * 60 + Number(parts.minute);
+  if (wd === 'Sat' || wd === 'Sun') {
+    return 'Weekend — no Edgewater Landing service (runs Mon–Fri; nearest weekend ferry is Port Imperial)';
+  }
+  if (mins >= 6 * 60 && mins <= 19 * 60 + 20) {
+    return 'Weekday operating hours (~6:05 AM – 7:10 PM, ~20 min to Midtown / W. 39th St)';
+  }
+  return 'Outside weekday ferry hours (operates Mon–Fri ~6:05 AM – 7:10 PM)';
+}
+
 function selectFacility(f, move = true) {
   const rows = [['Address', f.addr], ...f.phones];
+  if (f.id === 'ferry') rows.push(['Schedule status', ferryServiceStatus()]);
   if (f.ll && f.id !== 'hall') rows.push(['From Borough Hall', fmt(milesBetween(HALL, f.ll), 1) + ' mi in a straight line']);
   const links = [];
-  if (f.url) links.push(['Official page', f.url]);
+  if (f.url) links.push([f.id === 'ferry' ? 'NY Waterway schedule' : 'Official page', f.id === 'ferry' ? 'https://www.nywaterway.com/EdgewaterRoute.aspx' : f.url]);
   if (f.ll) links.push(['Open in OpenStreetMap', `https://www.openstreetmap.org/?mlat=${f.ll[1]}&mlon=${f.ll[0]}#map=17/${f.ll[1]}/${f.ll[0]}`]);
   show({ kind: 'fac', id: f.id, title: f.name, sub: f.note, rows, links, src: f.src });
   if (move) go(f.ll);
@@ -2244,7 +2370,8 @@ function redrawAircraftLayer() {
   const nightSuffix = sky === 'night' ? '-night' : '';
   for (const [hex, p] of planes) {
     const a = p.a;
-    if (!matchesAircraftFilter(a)) continue;
+    const isSel = Boolean(selected && selected.kind === 'ac' && selected.hex === hex);
+    if (!isSel && !matchesAircraftFilter(a)) continue;
     const em = isEmerg(a), h = isHeli(a);
     const low = !h && !em && typeof a.alt_baro === 'number' && a.alt_baro < 3000;
     const iconName = em ? (h ? 'heli-em' : 'plane-em') : h ? ('heli' + nightSuffix) : low ? 'plane-low' : ('plane' + nightSuffix);
@@ -2317,19 +2444,24 @@ function applyAircraftPayload(j) {
   feed('aircraft', 'live', sse && sse.readyState === 1 ? 'stream' : 'live', planes.size + ' in range, from ' + j.source);
   if (selected && selected.kind === 'ac') {
     if (planes.has(selected.hex)) {
-      selectAircraft(selected.hex, !followSelected);
+      const a = planes.get(selected.hex).a;
+      selectAircraft(selected.hex, true);
+      if (followSelected) followCenter([a.lon, a.lat]);
     } else {
       $('detail').querySelector('.sub').textContent = 'Left the 5 nm range (last update ' + clock(now) + ')';
       followSelected = false;
+      updateSelectedRing(null);
       updateFollowButton();
     }
   }
   motion();
 }
 
+let acInFlight = false;
 async function pollAircraft() {
-  if (relayBase === null) return;
+  if (relayBase === null || acInFlight) return;
   if (sse && sse.readyState === 1) return; // SSE is actively pushing
+  acInFlight = true;
   try {
     const j = await getJSON(relayBase + '/api/aircraft', {}, 12000);
     applyAircraftPayload(j);
@@ -2337,6 +2469,8 @@ async function pollAircraft() {
     feed('aircraft', 'err', 'error', e.message);
     if (/fetch|network|failed/i.test(e.message)) { relayBase = null; closeStream(); }
     motion();
+  } finally {
+    acInFlight = false;
   }
 }
 
@@ -2364,38 +2498,90 @@ function selectAircraft(hex, quiet) {
     links: [['Track on adsb.fi', 'https://globe.adsb.fi/?icao=' + encodeURIComponent(hex)]],
     src: 'ADS-B broadcast received by volunteer feeders',
   });
-  if (!quiet) go([a.lon, a.lat], 13.5, { duration: followSelected ? 800 : 1200 });
+  updateSelectedRing([a.lon, a.lat]);
+  if (!quiet) go([a.lon, a.lat], 13.5);
 }
 
-/* ---------- Buses (SSE or polling -> relay -> NJ Transit MyBusNow) ---------- */
+/* ---------- Buses (SSE or polling -> relay -> NJ Transit GTFS-RT / MyBusNow) ---------- */
 let busList = [];
 let busFeedTime = '';
+let busSource = 'NJ Transit';
 let busRestricted = false;
+const busTracks = new Map(); // id -> { fixes: [[lon,lat]...], at }
 const seenBusIds = new Set();
 
+function busColorForRoute(rt) {
+  const s = String(rt || '');
+  if (s === '188' || s === '181') return sky === 'night' ? '#3898b8' : '#1b6f8c';
+  if (s === '751' || s === '755') return sky === 'night' ? '#7b8cde' : '#4a5a96';
+  return sky === 'night' ? '#3a8ee6' : '#0f5fa8';
+}
+
+function redrawBusesLayer() {
+  if (!map || !map.getSource('buses')) return;
+  const dirIcon = sky === 'night' ? 'bus-dir-night' : 'bus-dir';
+  map.getSource('buses').setData({
+    type: 'FeatureCollection',
+    features: busList.map((b) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
+      properties: {
+        id: b.id,
+        route: b.route,
+        color: busColorForRoute(b.route),
+        hasHeading: typeof b.headingDeg === 'number' && Number.isFinite(b.headingDeg),
+        headingDeg: typeof b.headingDeg === 'number' && Number.isFinite(b.headingDeg) ? b.headingDeg : 0,
+        dirIcon,
+      },
+    })),
+  });
+  if (map.getSource('bus-trails')) {
+    const lines = [];
+    for (const [, tr] of busTracks) {
+      if (tr.fixes.length > 1) {
+        lines.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: tr.fixes }, properties: {} });
+      }
+    }
+    map.getSource('bus-trails').setData({ type: 'FeatureCollection', features: lines });
+  }
+}
+
 function applyBusPayload(j) {
+  const now = Date.now();
   busRestricted = false;
   busList = j.buses || [];
   busFeedTime = j.feedTime || '';
-  if (map && map.getSource('buses')) {
-    map.getSource('buses').setData({
-      type: 'FeatureCollection',
-      features: busList.map((b) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
-        properties: { id: b.id, route: b.route },
-      })),
-    });
-  }
+  busSource = j.source || 'NJ Transit';
   for (const b of busList) {
+    const tr = busTracks.get(b.id) || { fixes: [] };
+    const last = tr.fixes[tr.fixes.length - 1];
+    if (!last || last[0] !== b.lon || last[1] !== b.lat) {
+      tr.fixes.push([b.lon, b.lat]);
+      if (tr.fixes.length > 30) tr.fixes.shift();
+    }
+    tr.at = now;
+    busTracks.set(b.id, tr);
     spot('bus', 'Route ' + b.route, b.id, 'bus ' + b.id);
     if (!seenBusIds.has(b.id)) {
       seenBusIds.add(b.id);
       logEvent(`NJ Transit route ${b.route} (#${b.id}) active · ${b.headsign || b.destination}`);
     }
   }
+  for (const [id, tr] of busTracks) if (now - tr.at > 120_000) busTracks.delete(id);
+  redrawBusesLayer();
   feed('buses', 'live', 'live', plural(busList.length, 'bus', 'buses') + ' nearby on routes ' + j.routes.join(', ') + (j.errors && j.errors.length ? '. Partial errors: ' + j.errors.length + ' routes' : ''));
-  if (selected && selected.kind === 'bus') selectBus(selected.id, !followSelected);
+  if (selected && selected.kind === 'bus') {
+    const b = busList.find((x) => x.id === String(selected.id));
+    if (b) {
+      selectBus(selected.id, true);
+      if (followSelected) followCenter([b.lon, b.lat]);
+    } else {
+      $('detail').querySelector('.sub').textContent = 'Left the Edgewater area (last update ' + clock(now) + ')';
+      followSelected = false;
+      updateSelectedRing(null);
+      updateFollowButton();
+    }
+  }
   motion();
 }
 
@@ -2415,14 +2601,18 @@ function handleBusError(msg, code) {
   motion();
 }
 
+let busInFlight = false;
 async function pollBuses() {
-  if (relayBase === null) return;
+  if (relayBase === null || busInFlight) return;
   if (sse && sse.readyState === 1) return;
+  busInFlight = true;
   try {
     const j = await getJSON(relayBase + '/api/buses', {}, 15000);
     applyBusPayload(j);
   } catch (e) {
     handleBusError(e.message, e.code || '');
+  } finally {
+    busInFlight = false;
   }
 }
 
@@ -2433,18 +2623,19 @@ function selectBus(id, quiet) {
     kind: 'bus',
     id: b.id,
     title: 'NJ Transit ' + b.route,
-    sub: b.headsign,
+    sub: b.headsign || (b.direction ? 'Direction: ' + b.direction : 'Active bus'),
     rows: [
       ['To', b.destination],
       ['Direction', b.direction],
-      ['Heading', b.heading],
+      ['Heading', b.heading || (b.headingDeg != null ? Math.round(b.headingDeg) + '°' : '')],
       ['Bus number', b.id],
       ['Feed time', busFeedTime],
     ],
     links: [['Open MyBusNow', 'https://mybusnow.njtransit.com/bustime/map/displaymap.jsp']],
-    src: 'NJ Transit MyBusNow',
+    src: busSource,
   });
-  if (!quiet) go([b.lon, b.lat], 15, { duration: followSelected ? 800 : 1200 });
+  updateSelectedRing([b.lon, b.lat]);
+  if (!quiet) go([b.lon, b.lat], 15);
 }
 
 /* ---------- FAA NAS Airport Delays (TEB, LGA, EWR, JFK via relay) ---------- */
@@ -2555,8 +2746,11 @@ let hourlyForecastUrl = null;
 function renderHourlyStrip(periods) {
   const strip = $('hourlyStrip');
   if (!Array.isArray(periods) || !periods.length) { strip.hidden = true; return; }
+  const now = Date.now();
+  const upcoming = periods.filter((p) => !p.endTime || new Date(p.endTime).getTime() > now);
+  const slice = (upcoming.length ? upcoming : periods).slice(0, 6);
   strip.textContent = '';
-  for (const p of periods.slice(0, 6)) {
+  for (const p of slice) {
     const dt = new Date(p.startTime);
     const hr = dt.toLocaleTimeString('en-US', { hour: 'numeric', timeZone: 'America/New_York' }).replace(' ', '').toLowerCase();
     const pop = p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value != null ? p.probabilityOfPrecipitation.value : 0;
@@ -2688,10 +2882,12 @@ const eastern = (d) => {
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).formatToParts(d).map((x) => [x.type, x.value])
   );
-  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  const hh = p.hour === '24' ? '00' : p.hour;
+  return `${p.year}-${p.month}-${p.day} ${hh}:${p.minute}`;
 };
 const t12 = (s) => {
-  const [h, m] = s.slice(11).split(':').map(Number);
+  const [rawH, m] = s.slice(11).split(':').map(Number);
+  const h = rawH % 24;
   return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
 };
 
@@ -2712,8 +2908,9 @@ function renderTideSparkline(hourlyPreds, nowEastern, curVal) {
 
   const pts = hourlyPreds.map((p, i) => `${xFor(i).toFixed(1)},${yFor(parseFloat(p.v)).toFixed(1)}`);
   const areaPts = `${xFor(0).toFixed(1)},${(H - padY).toFixed(1)} ${pts.join(' ')} ${xFor(hourlyPreds.length - 1).toFixed(1)},${(H - padY).toFixed(1)}`;
-  const [hh, mm] = nowEastern.slice(11).split(':').map(Number);
-  const frac = Math.max(0, Math.min(1, (hh * 60 + mm) / (23 * 60)));
+  const [rawHh, mm] = nowEastern.slice(11).split(':').map(Number);
+  const totalSpanMins = Math.max(60, (hourlyPreds.length - 1) * 60);
+  const frac = Math.max(0, Math.min(1, ((rawHh % 24) * 60 + mm) / totalSpanMins));
   const dotX = padX + frac * (W - padX * 2);
   const dotY = yFor(curVal);
 
@@ -2762,7 +2959,9 @@ async function pollTide() {
     const nowE = eastern(new Date());
     const preds = pred.predictions || [];
     const next = preds.find((p) => p.t > nowE);
-    const todayVals = preds.slice(0, 4).map((p) => parseFloat(p.v)).filter(Number.isFinite);
+    const todayPrefix = nowE.slice(0, 10);
+    const sameDay = preds.filter((p) => p.t.startsWith(todayPrefix));
+    const todayVals = (sameDay.length >= 2 ? sameDay : preds.slice(0, 4)).map((p) => parseFloat(p.v)).filter(Number.isFinite);
     const lo = todayVals.length ? Math.min(...todayVals) : 0;
     const hi = todayVals.length ? Math.max(...todayVals) : 5;
     const pct = hi > lo ? Math.max(2, Math.min(100, ((v - lo) / (hi - lo)) * 100)) : 50;
@@ -3053,7 +3252,7 @@ for (const cb of document.querySelectorAll('input[data-layer]')) {
     } else if (key === 'ring' && map && map.getLayer('ring')) {
       map.setLayoutProperty('ring', 'visibility', vis);
     } else if (key === 'buses' && map) {
-      for (const l of ['buses', 'bus-label']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+      for (const l of ['buses', 'bus-label', 'bus-heading', 'bus-trails']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
     } else if (key === 'vessels' && map && map.getLayer('vessels')) {
       map.setLayoutProperty('vessels', 'visibility', vis);
     } else if (key === 'cameras') {
@@ -3199,6 +3398,8 @@ function tv(on) {
   document.body.classList.toggle('tv', on);
   clearInterval(tvTimer);
   if (on) {
+    followSelected = false;
+    updateFollowButton();
     tvStep = 0;
     tvNext();
     tvTimer = setInterval(tvNext, 15000);
@@ -3263,6 +3464,24 @@ async function startFeeds() {
   setInterval(() => { if (!document.hidden) pollAircraft(); }, 4000);
   setInterval(() => { if (!document.hidden) pollBuses(); }, 20000);
   setInterval(() => { if (!document.hidden) pollAirports(); }, 60000);
+
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+    } else if (hiddenAt && Date.now() - hiddenAt > 45_000) {
+      hiddenAt = 0;
+      applySky(false);
+      pollWeather();
+      pollAlerts();
+      pollTide();
+      pollRadar();
+      pollAirQuality();
+      if (relayBase !== null && (!sse || sse.readyState !== 1)) {
+        if (!connectStream()) { pollAircraft(); pollBuses(); pollAirports(); }
+      }
+    }
+  });
 }
 
 feed('map', 'wait', 'loading');
